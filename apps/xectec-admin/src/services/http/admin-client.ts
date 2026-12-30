@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminApiError, normalizeAdminError } from "@/lib/admin-error";
+import { withApiPath } from "@/lib/base-path";
 import {
   broadcastAdminSessionEvent,
   runAdminCleanups,
@@ -20,7 +21,7 @@ export async function adminFetch<T>(
 ): Promise<T> {
   const { method = "GET", body, idempotencyKey } = options;
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  const url = `${BASE}${cleanPath}`;
+  const url = withApiPath(`${BASE}${cleanPath}`);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30_000);

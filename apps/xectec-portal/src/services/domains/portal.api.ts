@@ -1,6 +1,7 @@
 "use client";
 
 import type { CurrencyCode, PlanCatalog } from "@/lib/catalog-types";
+import { withApiPath } from "@/lib/base-path";
 import { encodeSafeSegment, portalFetch } from "@/services/http/portal-client";
 
 export interface CustomerUser {
@@ -312,7 +313,9 @@ export const portalApi = {
     if (opts?.download) qs.set("download", "true");
     if (opts?.workspaceId) qs.set("workspaceId", opts.workspaceId);
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    return `/api/cp/api/v1/console/invoices/${encodeSafeSegment(invoiceId)}/attachment${suffix}`;
+    return withApiPath(
+      `/api/cp/api/v1/console/invoices/${encodeSafeSegment(invoiceId)}/attachment${suffix}`
+    );
   },
 
   getMembers: (workspaceId?: string) => {

@@ -54,6 +54,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="XecTec EWS Control Plane API",
         version=settings.app_version,
+        root_path=settings.app_root_path,
         lifespan=lifespan,
         description=(
             "Production SaaS Control Plane for XecTec Enterprise Workspace Suite: "

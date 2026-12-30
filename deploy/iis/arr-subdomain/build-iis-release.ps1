@@ -17,15 +17,16 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 
-Write-Host "=== Building XecTec IIS Production Release ===" -ForegroundColor Cyan
+Write-Host "=== Building XecTec IIS Production Release (ARR Subdomain Root Mode) ===" -ForegroundColor Cyan
 Write-Host "Repo Root : $RepoRoot"
 Write-Host "OutputDir : $OutputDir"
 
 Push-Location $RepoRoot
 try {
   $env:NEXT_OUTPUT_STANDALONE = "1"
+  $env:NEXT_PUBLIC_BASE_PATH_URL = ""
   $env:NODE_ENV = "production"
 
   Write-Host "`n[1/4] Building @xectec/portal (standalone)..." -ForegroundColor Yellow

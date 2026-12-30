@@ -2,6 +2,7 @@
 
 import type { AppNodeOption } from "@xectec/ui";
 import type { AdminRole } from "@/config/route-manifest";
+import { withApiPath } from "@/lib/base-path";
 import { adminFetch, encodeSegment } from "@/services/http/admin-client";
 
 export interface AdminUser {
@@ -560,10 +561,14 @@ export const adminApi = {
     ),
 
   getInvoiceAttachmentUrl: (invoiceId: string, download = false) =>
-    `/api/cp/api/v1/admin/invoices/${encodeSegment(invoiceId)}/attachment${download ? "?download=true" : ""}`,
+    withApiPath(
+      `/api/cp/api/v1/admin/invoices/${encodeSegment(invoiceId)}/attachment${download ? "?download=true" : ""}`
+    ),
 
   getPaymentReceiptUrl: (paymentId: string, download = false) =>
-    `/api/cp/api/v1/admin/payments/${encodeSegment(paymentId)}/receipt${download ? "?download=true" : ""}`,
+    withApiPath(
+      `/api/cp/api/v1/admin/payments/${encodeSegment(paymentId)}/receipt${download ? "?download=true" : ""}`
+    ),
 
   issueCreditNote: (
     invoiceRef: string,

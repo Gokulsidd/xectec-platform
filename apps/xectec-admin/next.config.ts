@@ -3,6 +3,17 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
 
+const rawBasePath = (process.env.NEXT_PUBLIC_BASE_PATH_URL ?? "")
+  .trim()
+  .replace(/\/+$/, "");
+const basePath =
+  rawBasePath && rawBasePath !== "/"
+    ? rawBasePath.startsWith("/")
+      ? rawBasePath
+      : `/${rawBasePath}`
+    : "";
+const isSubPathMode = basePath.length > 0;
+
 const cspDirectives = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -40,6 +51,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   output: process.env.NEXT_OUTPUT_STANDALONE === "1" ? "standalone" : undefined,
+  basePath: isSubPathMode ? basePath : undefined,
+  trailingSlash: isSubPathMode,
+  images: isSubPathMode ? { unoptimized: true } : undefined,
+  env: {
+    NEXT_PUBLIC_BASE_PATH_URL: basePath,
+  },
   transpilePackages: ["@xectec/ui"],
   outputFileTracingRoot: path.join(__dirname, "..", ".."),
   experimental: {

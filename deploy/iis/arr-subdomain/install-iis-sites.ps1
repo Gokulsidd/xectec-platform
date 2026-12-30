@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Creates the 3 isolated IIS reverse-proxy sites (Portal, Admin, API) using ARR + URL Rewrite
   and registers required allowedServerVariables.
@@ -50,7 +50,7 @@ foreach ($s in $sites) {
     throw "Site folder missing: $($s.Path). Run build-iis-release.ps1 first."
   }
   if (Test-Path "IIS:\Sites\$($s.Name)") {
-    Write-Host "Site $($s.Name) already exists — updating physicalPath..." -ForegroundColor DarkYellow
+    Write-Host "Site $($s.Name) already exists - updating physicalPath..." -ForegroundColor DarkYellow
     Set-ItemProperty "IIS:\Sites\$($s.Name)" -Name physicalPath -Value $s.Path
   }
   else {

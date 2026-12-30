@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     app_env: Literal["development", "staging", "production", "test"] = "development"
     app_name: str = "xectec-control-plane"
     app_version: str = "1.0.0"
+    app_root_path: str = ""
     app_allowed_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:3000",

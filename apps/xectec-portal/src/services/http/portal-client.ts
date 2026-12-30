@@ -1,6 +1,7 @@
 "use client";
 
 import { normalizeApiError, PortalApiError } from "@/lib/api-error";
+import { withApiPath } from "@/lib/base-path";
 import {
   broadcastSessionEvent,
   runAllSessionCleanups,
@@ -15,7 +16,7 @@ async function attemptSingleFlightRefresh(): Promise<boolean> {
   if (!activeRefreshPromise) {
     activeRefreshPromise = (async () => {
       try {
-        const res = await fetch(`${BASE_PREFIX}/api/v1/auth/refresh`, {
+        const res = await fetch(withApiPath(`${BASE_PREFIX}/api/v1/auth/refresh`), {
           method: "POST",
           credentials: "include",
           cache: "no-store",
@@ -58,7 +59,7 @@ export async function portalFetch<T>(
   } = options;
 
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  const url = `${BASE_PREFIX}${cleanPath}`;
+  const url = withApiPath(`${BASE_PREFIX}${cleanPath}`);
 
   const execute = async (attempt: number): Promise<T> => {
     const controller = new AbortController();
