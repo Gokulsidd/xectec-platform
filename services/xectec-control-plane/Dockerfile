@@ -30,7 +30,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN groupadd --system --gid 1001 xectec \
-    && useradd --system --uid 1001 --gid xectec --home /app xectec
+    && useradd --system --uid 1001 --gid xectec --home /app xectec \
+    && mkdir -p /app/uploads \
+    && chown xectec:xectec /app/uploads
 
 COPY --from=builder --chown=xectec:xectec /opt/venv /opt/venv
 COPY --from=builder --chown=xectec:xectec /build/src /app/src
