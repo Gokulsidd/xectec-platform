@@ -1,0 +1,29 @@
+{
+  "name": "xectec-platform",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:portal": "npm run dev --workspace=@xectec/portal",
+    "dev:admin": "npm run dev --workspace=@xectec/admin",
+    "dev:app1": "npm run dev:app1 --workspace=@xectec/workspace-poc",
+    "dev:app2": "npm run dev:app2 --workspace=@xectec/workspace-poc",
+    "build:portal": "npm run build --workspace=@xectec/portal",
+    "build:admin": "npm run build --workspace=@xectec/admin",
+    "build:workspace": "npm run build --workspace=@xectec/workspace-poc",
+    "lint:portal": "npm run lint --workspace=@xectec/portal",
+    "lint:admin": "npm run lint --workspace=@xectec/admin",
+    "lint:workspace": "npm run lint --workspace=@xectec/workspace-poc",
+    "typecheck:portal": "npm run typecheck --workspace=@xectec/portal",
+    "typecheck:admin": "npm run typecheck --workspace=@xectec/admin",
+    "typecheck:workspace": "npm run typecheck --workspace=@xectec/workspace-poc",
+    "typecheck:ui": "npm run typecheck --workspace=@xectec/ui",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "db:reset": "services\\xectec-control-plane\\.venv\\Scripts\\python.exe services\\xectec-control-plane\\scripts\\reset_db.py"
+  }
+}

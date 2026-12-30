@@ -1,0 +1,25 @@
+@import "tailwindcss";
+@source "../../../packages/ui/src";
+@import "@xectec/ui/styles/tokens.css";
+@import "@xectec/ui/styles/theme-classes.css";
+
+body {
+  font-family: var(--font-ibm-plex-sans), "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--xt-surface-canvas);
+  color: var(--xt-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-heading,
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.font-mono,
+code,
+pre {
+  font-family: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}

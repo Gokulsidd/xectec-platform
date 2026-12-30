@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "@xectec/ui/styles/tokens.css";
+@import "@xectec/ui/styles/theme-classes.css";
+
+@source "../../../../packages/ui/src";

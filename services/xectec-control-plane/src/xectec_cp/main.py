@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager, suppress
+
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from xectec_cp.core.config import get_settings
+from xectec_cp.core.db import utcnow
+from xectec_cp.core.errors import register_exception_handlers
+from xectec_cp.core.observability import RequestContextMiddleware
+from xectec_cp.modules.app_nodes.router import router as app_nodes_router
+from xectec_cp.modules.billing.router import admin_billing_router
+from xectec_cp.modules.catalog.router import (
+    admin_catalog_router,
+    public_catalog_router,
+)
+from xectec_cp.modules.entitlements.router import dp_router, well_known_router
+from xectec_cp.modules.governance.router import (
+    activity_router as api_activity_router,
+)
+from xectec_cp.modules.governance.router import router as governance_router
+from xectec_cp.modules.identity.router import admin_auth_router, customer_auth_router
+from xectec_cp.modules.subscriptions.router import (
+    admin_subscriptions_router,
+    sales_router,
+)
+from xectec_cp.modules.tenants.router import (
+    console_router,
+    invites_router,
+    onboarding_router,
+)
+from xectec_cp.modules.workspace_bridge.router import router as outbox_router
+from xectec_cp.modules.workspace_bridge.service import outbox_relay_worker_loop
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        relay_task: asyncio.Task[None] | None = None
+        if settings.app_env != "test":
+            relay_task = asyncio.create_task(outbox_relay_worker_loop(poll_interval_seconds=3.0))
+        try:
+            yield
+        finally:
+            if relay_task is not None:
+                relay_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await relay_task
+
+    app = FastAPI(
+        title="XecTec EWS Control Plane API",
+        version=settings.app_version,
+        lifespan=lifespan,
+        description=(
+            "Production SaaS Control Plane for XecTec Enterprise Workspace Suite: "
+            "Identity & RBAC, DB-Versioned Multi-Currency Catalog, Cell App Nodes "
+            "(app1/app2), Subscriptions, Ed25519 Entitlements, Reference Billing & Workspace Sync."
+        ),
+    )
+
+    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.app_allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Idempotency-Key",
+            "X-Request-ID",
+            "X-Requested-With",
+            "X-XecTec-Timestamp",
+            "X-XecTec-Signature",
+        ],
+    )
+    register_exception_handlers(app)
+
+    @app.get("/health", tags=["health"])
+    async def health() -> dict[str, str]:
+        return {
+            "status": "ok",
+            "service": settings.app_name,
+            "timestampUtc": utcnow().isoformat(),
+        }
+
+    # RFC 7517 public Ed25519 JWKS endpoint
+    app.include_router(well_known_router)
+
+    api_v1 = APIRouter(prefix="/api/v1")
+    api_v1.include_router(public_catalog_router)
+    api_v1.include_router(customer_auth_router)
+    api_v1.include_router(onboarding_router)
+    api_v1.include_router(console_router)
+    api_v1.include_router(invites_router)
+    api_v1.include_router(sales_router)
+    api_v1.include_router(dp_router)
+    api_v1.include_router(admin_auth_router)
+    api_v1.include_router(admin_catalog_router)
+    api_v1.include_router(app_nodes_router)
+    api_v1.include_router(admin_subscriptions_router)
+    api_v1.include_router(admin_billing_router)
+    api_v1.include_router(outbox_router)
+    api_v1.include_router(governance_router)
+    api_v1.include_router(api_activity_router)
+    app.include_router(api_v1)
+
+    return app
+
+
+app = create_app()

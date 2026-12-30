@@ -1,0 +1,506 @@
+{
+  "version": "1.0.0",
+  "brand": {
+    "name": "XecTec",
+    "tagline": "Intelligent document workspace for modern schools and teams."
+  },
+  "currency": {
+    "code": "THB",
+    "symbol": "฿",
+    "locale": "th-TH"
+  },
+  "billing": {
+    "defaultCycle": "yearly",
+    "monthlyLabel": "Billed monthly",
+    "yearlyLabel": "Billed yearly",
+    "yearlyBadge": "Save up to 17%"
+  },
+  "hero": {
+    "eyebrow": "Plans & Pricing",
+    "title": "Enterprise document management plans built for your organization",
+    "subtitle": "Compare storage, OCR search, AI document chat, reporting, and institutional support across Free, Bronze, Silver, and Gold tiers."
+  },
+  "footnote": "* Storage size allocations are subject to standard workspace fair-use policies. Hourly technical support rates exclude applicable local taxes unless otherwise specified in your subscription agreement.",
+  "plans": [
+    {
+      "id": "free",
+      "name": "Free",
+      "badge": null,
+      "accent": "free",
+      "tagline": "For individuals and tiny pilots testing core document workflows.",
+      "priceDisplay": {
+        "mode": "free",
+        "freeLabel": "Always free",
+        "monthly": 0,
+        "yearly": 0,
+        "unit": "/user/mo",
+        "billingNote": "Up to 2 users · No credit card required"
+      },
+      "seatConstraints": {
+        "minUsers": 1,
+        "maxUsers": 2,
+        "label": "Up to 2 users"
+      },
+      "storage": "100 GB",
+      "termNote": "Restricted (2 users)",
+      "popular": false,
+      "cta": {
+        "label": "Get started",
+        "action": "signup"
+      },
+      "highlightsHeading": "Includes:",
+      "highlights": [
+        "100 GB workspace storage*",
+        "Up to 2 users with folder security",
+        "Upload, preview, edit & organize files",
+        "Metadata file search (name & date)",
+        "Email download, open & reply"
+      ]
+    },
+    {
+      "id": "bronze",
+      "name": "Bronze",
+      "badge": null,
+      "accent": "bronze",
+      "tagline": "For departments unlocking AI Document Chat, OCR search, and reporting.",
+      "priceDisplay": {
+        "mode": "per_user",
+        "monthly": 350,
+        "yearly": 290,
+        "unit": "/user/mo",
+        "savingsBadge": "Save 17%",
+        "billingNote": "Minimum 10 users · Restricted license"
+      },
+      "seatConstraints": {
+        "minUsers": 10,
+        "maxUsers": null,
+        "label": "Minimum 10 users"
+      },
+      "storage": "300 GB",
+      "termNote": "Restricted license",
+      "popular": false,
+      "cta": {
+        "label": "Get started",
+        "action": "signup"
+      },
+      "highlightsHeading": "Everything in Free, plus:",
+      "highlights": [
+        "300 GB workspace storage* (min 10 users)",
+        "Full Document Chat & OCR keyword search",
+        "Collections, column profiles & sharing",
+        "Reporting dashboards & data export",
+        "Remote support (฿1,000/hr tech support)"
+      ]
+    },
+    {
+      "id": "silver",
+      "name": "Silver",
+      "badge": "Recommended",
+      "accent": "silver",
+      "tagline": "For schools automating classification, student packs, and system integrations.",
+      "priceDisplay": {
+        "mode": "per_user",
+        "monthly": 690,
+        "yearly": 590,
+        "unit": "/user/mo",
+        "savingsBadge": "Save 14%",
+        "billingNote": "Minimum 7 users · 3-year minimum term"
+      },
+      "seatConstraints": {
+        "minUsers": 7,
+        "maxUsers": null,
+        "label": "Minimum 7 users"
+      },
+      "storage": "1 TB",
+      "termNote": "3 years minimum",
+      "popular": true,
+      "cta": {
+        "label": "Get started",
+        "action": "signup"
+      },
+      "highlightsHeading": "Everything in Bronze, plus:",
+      "highlights": [
+        "1 TB storage* (min 7 users)",
+        "AI Document Classification & auto-filing",
+        "Student Pack, School integrations & IDP",
+        "3 months free tech support, then ฿1,000/hr",
+        "Dedicated School Relationship Manager"
+      ]
+    },
+    {
+      "id": "gold",
+      "name": "Gold",
+      "badge": "Enterprise",
+      "accent": "gold",
+      "tagline": "For institutions requiring LMS, Knowledge Pack, Public Chat, and onsite care.",
+      "priceDisplay": {
+        "mode": "starting_at",
+        "prefix": "Starts at",
+        "monthly": 1150,
+        "yearly": 990,
+        "unit": "/user/mo",
+        "billingNote": "Minimum 5 users · 5-year minimum term"
+      },
+      "seatConstraints": {
+        "minUsers": 5,
+        "maxUsers": null,
+        "label": "Minimum 5 users"
+      },
+      "storage": "1–5 TB",
+      "termNote": "5 years minimum",
+      "popular": false,
+      "cta": {
+        "label": "Talk to sales",
+        "action": "sales"
+      },
+      "highlightsHeading": "Everything in Silver, plus:",
+      "highlights": [
+        "1–5 TB scalable storage* (min 5 users)",
+        "LMS, Knowledge Pack & Public Chat",
+        "Remote and onsite support included",
+        "6 months free tech support, then ฿1,000/hr",
+        "Partner & Product Relationship Manager"
+      ]
+    }
+  ],
+  "matrixCategories": [
+    {
+      "id": "document-workspace",
+      "name": "Document Workspace",
+      "icon": "folder",
+      "rows": [
+        {
+          "id": "create-folder",
+          "label": "Create folder",
+          "tooltip": "Create top-level structured folders to organize institutional records.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "create-subfolder",
+          "label": "Create subfolder",
+          "tooltip": "Build nested folder hierarchies by academic year, department, or project.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "folder-security",
+          "label": "Add security to folder",
+          "tooltip": "Apply granular read/write access controls to protect sensitive folders.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "edit-folder",
+          "label": "Edit folder",
+          "tooltip": "Rename folders and update folder properties and metadata.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "delete-folder",
+          "label": "Delete folder",
+          "tooltip": "Safely remove obsolete folders according to workspace permissions.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "upload-files",
+          "label": "Upload files",
+          "tooltip": "Upload single or batched documents directly into workspace folders.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "show-files",
+          "label": "Show files",
+          "tooltip": "Browse workspace files with clean list and detail views.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "preview-files",
+          "label": "Preview files",
+          "tooltip": "Inspect PDFs, Office documents, and images inline without downloading.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "edit-file",
+          "label": "Edit file",
+          "tooltip": "Update file details, versions, and attributes directly in XecTec.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "delete-file",
+          "label": "Delete file",
+          "tooltip": "Remove outdated files with role-gated delete controls.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "copy-paste-file",
+          "label": "Copy & paste file",
+          "tooltip": "Duplicate or relocate files smoothly across workspace folders.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "download-file",
+          "label": "Download file",
+          "tooltip": "Export original files locally whenever offline copies are needed.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "column-profile",
+          "label": "Column profile",
+          "tooltip": "Save custom metadata column layouts tailored to each team workflow.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "collection",
+          "label": "Collection",
+          "tooltip": "Group related files across folders into virtual cross-cutting collections.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "email-file",
+          "label": "Email file",
+          "tooltip": "Send workspace documents as email attachments directly from XecTec.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "view-email-xectec",
+          "label": "View email in XecTec",
+          "tooltip": "Render archived email threads and attachments natively inside XecTec.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "download-open-reply-email",
+          "label": "Download, open & reply email",
+          "tooltip": "Download archived messages, open locally, and respond seamlessly.",
+          "values": { "free": true, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "document-share",
+          "label": "Document share",
+          "tooltip": "Share controlled document links with internal colleagues or partners.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        }
+      ]
+    },
+    {
+      "id": "document-chat",
+      "name": "Document Chat",
+      "icon": "message",
+      "rows": [
+        {
+          "id": "chat-search-document",
+          "label": "Search document",
+          "tooltip": "Locate passages and answers inside dense files using conversational search.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "chat-preview-document",
+          "label": "Preview document",
+          "tooltip": "View cited pages side-by-side while reviewing AI-assisted answers.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "chat-document",
+          "label": "Chat with document",
+          "tooltip": "Ask questions, summarize policies, and extract insights from documents.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        }
+      ]
+    },
+    {
+      "id": "search-engine",
+      "name": "Search Engine",
+      "icon": "search",
+      "rows": [
+        {
+          "id": "search-file-metadata-ocr",
+          "label": "Search file (metadata — name, date, OCR text)",
+          "tooltip": "Free supports name & date metadata search; paid plans unlock full OCR and keyword search inside scanned files.",
+          "values": {
+            "free": "Metadata only (No OCR)",
+            "bronze": true,
+            "silver": true,
+            "gold": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "reporting",
+      "name": "Reporting",
+      "icon": "chart",
+      "rows": [
+        {
+          "id": "widget-name",
+          "label": "Custom widget names",
+          "tooltip": "Label analytics widgets clearly for leadership and department reports.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "search-widgets",
+          "label": "Search widgets across multiple dashboards",
+          "tooltip": "Filter and discover metrics across multi-dashboard reporting suites.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "filter-date",
+          "label": "Filter by date",
+          "tooltip": "Slice workspace activity and document KPIs across custom date ranges.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "sorting",
+          "label": "Sorting",
+          "tooltip": "Sort tabular reporting results by any metric, date, or category.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "export-data",
+          "label": "Export data",
+          "tooltip": "Export reporting snapshots for offline review and stakeholder sharing.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "faster-response",
+          "label": "Faster response engine",
+          "tooltip": "Accelerated query indexing for near-instant dashboard load times.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        },
+        {
+          "id": "search-across-datasets",
+          "label": "Search across datasets",
+          "tooltip": "Run unified queries spanning multiple institutional reporting datasets.",
+          "values": { "free": false, "bronze": true, "silver": true, "gold": true }
+        }
+      ]
+    },
+    {
+      "id": "document-classification",
+      "name": "Document Classification",
+      "icon": "sparkles",
+      "rows": [
+        {
+          "id": "context-understanding",
+          "label": "Context-based document understanding",
+          "tooltip": "AI analyzes document content and structure to identify document types accurately.",
+          "values": { "free": false, "bronze": false, "silver": true, "gold": true }
+        },
+        {
+          "id": "auto-metadata-tagging",
+          "label": "Automatic metadata tagging",
+          "tooltip": "Automatically extract and apply structured metadata fields upon upload.",
+          "values": { "free": false, "bronze": false, "silver": true, "gold": true }
+        },
+        {
+          "id": "auto-filing",
+          "label": "Auto-filing to correct folder",
+          "tooltip": "Route incoming documents automatically into the right destination folder.",
+          "values": { "free": false, "bronze": false, "silver": true, "gold": true }
+        }
+      ]
+    },
+    {
+      "id": "commercial-support",
+      "name": "License, Storage & Support",
+      "icon": "shield",
+      "rows": [
+        {
+          "id": "users",
+          "label": "Users",
+          "tooltip": "Seat allocations and minimum user commitments per tier.",
+          "values": {
+            "free": "Up to 2 users",
+            "bronze": "Minimum 10 users",
+            "silver": "Minimum 7 users",
+            "gold": "Minimum 5 users"
+          }
+        },
+        {
+          "id": "storage-size",
+          "label": "Storage size*",
+          "tooltip": "Included workspace document storage capacity.",
+          "values": {
+            "free": "100 GB",
+            "bronze": "300 GB",
+            "silver": "1 TB",
+            "gold": "1–5 TB"
+          }
+        },
+        {
+          "id": "license-terms",
+          "label": "License terms",
+          "tooltip": "Subscription commitment and feature licensing rules.",
+          "values": {
+            "free": "Restricted (2 users, No OCR/Keyword)",
+            "bronze": "Restricted",
+            "silver": "3 years minimum",
+            "gold": "5 years minimum"
+          }
+        },
+        {
+          "id": "deliverables",
+          "label": "Deliverables",
+          "tooltip": "Core solution packs and integrations delivered with the plan.",
+          "values": {
+            "free": "100 GB storage*, upload, search",
+            "bronze": "Document Chat",
+            "silver": "Upload, search, Reporting, Student Pack, School integrations, IDP",
+            "gold": "LMS, Knowledge Pack, Public Chat"
+          }
+        },
+        {
+          "id": "support-type",
+          "label": "Support type",
+          "tooltip": "Support delivery channels available to your organization.",
+          "values": {
+            "free": "No support",
+            "bronze": "Remote support",
+            "silver": "Remote support",
+            "gold": "Remote & onsite support"
+          }
+        },
+        {
+          "id": "technical-support-taxes",
+          "label": "Technical support + taxes",
+          "tooltip": "Hourly technical engineering support pricing and complimentary onboarding period.",
+          "values": {
+            "free": "฿1,500 / hour",
+            "bronze": "฿1,000 / hour",
+            "silver": "3 months free, then ฿1,000 / hour",
+            "gold": "6 months free, then ฿1,000 / hour"
+          }
+        },
+        {
+          "id": "school-relationship-manager",
+          "label": "School Relationship Manager",
+          "tooltip": "Dedicated partner & product advisor supporting school rollouts.",
+          "values": {
+            "free": false,
+            "bronze": false,
+            "silver": "Yes (Partner Support)",
+            "gold": "Yes (Partner Support / Product)"
+          }
+        }
+      ]
+    }
+  ],
+  "faqs": [
+    {
+      "question": "How do minimum user seats work across Bronze, Silver, and Gold?",
+      "answer": "Free supports up to 2 users for evaluation. Paid plans are structured around team and campus rollouts: Bronze starts at 10 users, Silver at 7 users, and Gold at 5 users. You can add additional seats anytime as your organization grows."
+    },
+    {
+      "question": "What does the 3-year or 5-year license term mean on Silver and Gold?",
+      "answer": "Silver includes a 3-year minimum subscription commitment and Gold includes a 5-year minimum commitment, reflecting included implementation deliverables such as School system integrations, IDP, LMS, and dedicated relationship management."
+    },
+    {
+      "question": "How is hourly Technical Support billed?",
+      "answer": "Silver includes 3 months of complimentary technical support and Gold includes 6 months complimentary; afterward, additional engineering support is billed at ฿1,000/hour (+ applicable taxes). Bronze is ฿1,000/hour and Free is ฿1,500/hour on demand."
+    },
+    {
+      "question": "Does the Free plan include OCR and keyword search?",
+      "answer": "The Free plan includes file search by metadata (file name and date). Full OCR text extraction and keyword search across scanned documents unlock starting with the Bronze plan."
+    },
+    {
+      "question": "Can we upgrade from Free or Bronze to Silver or Gold later?",
+      "answer": "Yes. Your folders, permissions, and archived documents carry over seamlessly when upgrading tiers, and our onboarding team will coordinate any Student Pack, IDP, or LMS integrations."
+    }
+  ]
+}

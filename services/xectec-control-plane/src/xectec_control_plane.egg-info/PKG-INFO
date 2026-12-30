@@ -1,0 +1,24 @@
+Metadata-Version: 2.4
+Name: xectec-control-plane
+Version: 1.0.0
+Summary: XecTec EWS Enterprise SaaS Control Plane — Identity, DB-Versioned Catalog, Cell App Nodes, Subscriptions, Ed25519 Entitlements, Billing & Workspace Sync
+Requires-Python: >=3.12
+Requires-Dist: fastapi<0.120.0,>=0.115.0
+Requires-Dist: uvicorn[standard]<0.36.0,>=0.34.0
+Requires-Dist: pydantic<3.0.0,>=2.10.0
+Requires-Dist: pydantic-settings<3.0.0,>=2.7.0
+Requires-Dist: email-validator<3.0.0,>=2.2.0
+Requires-Dist: sqlalchemy[asyncio]<2.1.0,>=2.0.37
+Requires-Dist: asyncpg<0.32.0,>=0.30.0
+Requires-Dist: alembic<2.0.0,>=1.14.0
+Requires-Dist: redis<6.0.0,>=5.2.0
+Requires-Dist: argon2-cffi<26.0.0,>=23.1.0
+Requires-Dist: PyJWT[crypto]<3.0.0,>=2.10.0
+Requires-Dist: cryptography<46.0.0,>=44.0.0
+Requires-Dist: httpx<0.29.0,>=0.28.0
+Requires-Dist: greenlet<4.0.0,>=3.1.0
+Provides-Extra: dev
+Requires-Dist: pytest<9.0.0,>=8.3.0; extra == "dev"
+Requires-Dist: pytest-asyncio<1.0.0,>=0.25.0; extra == "dev"
+Requires-Dist: aiosqlite<0.23.0,>=0.20.0; extra == "dev"
+Requires-Dist: ruff<0.12.0,>=0.9.0; extra == "dev"

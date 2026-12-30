@@ -1,0 +1,26 @@
+# Dependencies & virtualenvs
+**/node_modules
+**/.venv
+**/__pycache__
+**/*.pyc
+
+# Build caches
+**/.next
+**/.next-*
+**/out
+**/dist
+**/coverage
+**/.pytest_cache
+**/.ruff_cache
+
+# Secrets & local overrides
+.env
+.env.*
+!.env.example
+!.env.prod.example
+
+# VCS & IDE
+.git
+.gitignore
+.DS_Store
+Thumbs.db
