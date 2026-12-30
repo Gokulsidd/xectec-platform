@@ -351,7 +351,7 @@ export function FeatureMatrix({
                                 plan.popular && "bg-[var(--xt-brand-soft)]/35"
                               )}
                             >
-                              <CellContent value={row.values[plan.id]} />
+                              <CellContent value={row.values[plan.id] ?? false} />
                             </div>
                           ))}
                         </div>

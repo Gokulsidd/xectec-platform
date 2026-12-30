@@ -1,8 +1,8 @@
 export type BillingCycle = "monthly" | "yearly";
 
-export type PlanId = "free" | "bronze" | "silver" | "gold";
+export type PlanId = "individual" | "bronze" | "silver" | "gold" | "free";
 
-export type PlanAccent = "free" | "bronze" | "silver" | "gold";
+export type PlanAccent = "individual" | "bronze" | "silver" | "gold" | "free";
 
 export type PriceMode = "free" | "per_user" | "starting_at";
 
@@ -57,6 +57,7 @@ export interface PlanTier {
   seatConstraints: PlanSeatConstraints;
   storage: string;
   storageGb?: number;
+  trialDays?: number;
   termNote: string;
   popular: boolean;
   cta: PlanCta;
@@ -69,7 +70,7 @@ export interface MatrixRow {
   id: string;
   label: string;
   tooltip?: string;
-  values: Record<PlanId, MatrixCellValue>;
+  values: Partial<Record<PlanId, MatrixCellValue>>;
 }
 
 export interface MatrixCategory {

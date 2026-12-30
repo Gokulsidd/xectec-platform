@@ -24,12 +24,15 @@ class PaymentMode(StrEnum):
 
 
 class SubscriptionStatus(StrEnum):
+    QUEUED_REGISTRATION = "queued_registration"
     PENDING_PAYMENT = "pending_payment"
     TRIALING = "trialing"
+    TRIAL_EXPIRED = "trial_expired"
     ACTIVE = "active"
     PAST_DUE = "past_due"
     GRACE_READ_ONLY = "grace_read_only"
     SUSPENDED = "suspended"
+    REJECTED = "rejected"
     CANCELLED = "cancelled"
     EXPIRED = "expired"
 

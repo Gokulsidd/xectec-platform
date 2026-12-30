@@ -141,6 +141,7 @@ async def get_public_catalog(
                 },
                 "storage": current.storage_label,
                 "storageGb": int(current.storage_quota_bytes // (1024**3)),
+                "trialDays": current.trial_days,
                 "termNote": current.term_note,
                 "popular": current.popular,
                 "cta": {

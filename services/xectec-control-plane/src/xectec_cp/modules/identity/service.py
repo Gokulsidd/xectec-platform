@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import smtplib
 from datetime import timedelta
-from email.message import EmailMessage
 
 from fastapi import Request, Response
 from sqlalchemy import select, update
@@ -12,6 +10,7 @@ from xectec_cp.core.config import get_settings
 from xectec_cp.core.db import ensure_utc, utcnow
 from xectec_cp.core.errors import ProblemDetailError
 from xectec_cp.core.ids import new_uuid7
+from xectec_cp.core.mailer import send_otp_email
 from xectec_cp.core.redis_client import enforce_rate_limit
 from xectec_cp.core.security import (
     ADMIN_ACCESS_COOKIE,
@@ -71,26 +70,6 @@ def _set_auth_cookies(
     )
 
 
-def _try_send_otp_email(email: str, code: str) -> None:
-    settings = get_settings()
-    if settings.app_env == "test":
-        return
-    msg = EmailMessage()
-    msg["Subject"] = "Your XecTec verification code"
-    msg["From"] = settings.smtp_from
-    msg["To"] = email
-    msg.set_content(
-        f"Your XecTec 6-digit verification code is: {code}\n\n"
-        f"This code expires in {settings.otp_ttl_minutes} minutes."
-    )
-    try:
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=2.0) as smtp:
-            smtp.send_message(msg)
-    except Exception:
-        # In local dev without Mailpit running, fallback to devOtp echo
-        pass
-
-
 async def send_customer_otp(
     db: AsyncSession, *, email: str, client_ip: str | None = None
 ) -> tuple[str, int, str | None]:
@@ -118,7 +97,7 @@ async def send_customer_otp(
     db.add(challenge)
     await db.commit()
 
-    _try_send_otp_email(norm_email, code)
+    await send_otp_email(to_email=norm_email, code=code)
     dev_otp = (
         code if settings.auth_echo_dev_otp and settings.app_env != "production" else None
     )

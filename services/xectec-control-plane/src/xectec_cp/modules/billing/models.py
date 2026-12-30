@@ -20,23 +20,35 @@ class InvoiceType(StrEnum):
 
 
 class InvoiceStatus(StrEnum):
+    PENDING = "pending"
     OPEN = "open"
     PARTIALLY_PAID = "partially_paid"
     PAID = "paid"
+    OVERDUE = "overdue"
+    CANCELLED = "cancelled"
     VOIDED = "voided"
 
 
 class PaymentMethod(StrEnum):
     BANK_TRANSFER = "bank_transfer"
     PROMPTPAY = "promptpay"
+    UPI = "upi"
+    WIRE_TRANSFER = "wire_transfer"
+    CHEQUE = "cheque"
+    CASH = "cash"
     CORPORATE_PO = "corporate_po"
+    OTHER = "other"
     GATEWAY = "gateway"
 
 
 class PaymentStatus(StrEnum):
+    PENDING = "pending"
     PENDING_VERIFICATION = "pending_verification"
+    PARTIALLY_PAID = "partially_paid"
     SETTLED = "settled"
     SHORT_PAID = "short_paid"
+    OVERDUE = "overdue"
+    CANCELLED = "cancelled"
     INFO_REQUESTED = "info_requested"
     REJECTED = "rejected"
 
@@ -78,7 +90,15 @@ class Invoice(Base):
     total_minor: Mapped[int] = mapped_column(sa.BigInteger, nullable=False)
     amount_paid_minor: Mapped[int] = mapped_column(sa.BigInteger, nullable=False, default=0)
     status: Mapped[str] = mapped_column(
-        sa.String(24), nullable=False, default=InvoiceStatus.OPEN.value, index=True
+        sa.String(24), nullable=False, default=InvoiceStatus.PENDING.value, index=True
+    )
+    invoice_date: Mapped[str | None] = mapped_column(sa.String(32), nullable=True)
+    attachment_path: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
+    attachment_name: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
+    attachment_mime: Mapped[str | None] = mapped_column(sa.String(100), nullable=True)
+    attachment_size: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    created_by_admin_id: Mapped[str | None] = mapped_column(
+        sa.String(36), sa.ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True
     )
     notes: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     due_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False)
@@ -118,23 +138,21 @@ class InvoiceLine(Base):
 
 
 class Payment(Base):
-    """Payment reference record with DB-level Maker-Checker & active unique transaction_ref."""
+    """Manual & reference payment record supporting single-admin entry + settlement and receipt proof."""
 
     __tablename__ = "payments"
     __table_args__ = (
-        sa.CheckConstraint(
-            "verified_by_actor IS NULL OR submitted_by_actor <> verified_by_actor",
-            name="ck_payments_maker_checker",
-        ),
         sa.Index(
             "uq_payments_active_tx_ref",
             "transaction_ref",
             unique=True,
             sqlite_where=sa.text(
-                "status IN ('pending_verification', 'settled', 'short_paid')"
+                "transaction_ref IS NOT NULL AND transaction_ref <> '' "
+                "AND status IN ('pending_verification', 'settled', 'short_paid')"
             ),
             postgresql_where=sa.text(
-                "status IN ('pending_verification', 'settled', 'short_paid')"
+                "transaction_ref IS NOT NULL AND transaction_ref <> '' "
+                "AND status IN ('pending_verification', 'settled', 'short_paid')"
             ),
         ),
     )
@@ -149,16 +167,18 @@ class Payment(Base):
     method: Mapped[str] = mapped_column(
         sa.String(32), nullable=False, default=PaymentMethod.BANK_TRANSFER.value
     )
-    transaction_ref: Mapped[str] = mapped_column(sa.String(128), index=True, nullable=False)
+    transaction_ref: Mapped[str | None] = mapped_column(
+        sa.String(128), index=True, nullable=True
+    )
     submitted_minor: Mapped[int] = mapped_column(sa.BigInteger, nullable=False)
     received_minor: Mapped[int] = mapped_column(sa.BigInteger, nullable=False, default=0)
-    transfer_date: Mapped[str] = mapped_column(sa.String(32), nullable=False)
+    transfer_date: Mapped[str | None] = mapped_column(sa.String(32), nullable=True)
     payer_note: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     submitted_by_actor: Mapped[str] = mapped_column(sa.String(80), nullable=False)
     status: Mapped[str] = mapped_column(
         sa.String(32),
         nullable=False,
-        default=PaymentStatus.PENDING_VERIFICATION.value,
+        default=PaymentStatus.PENDING.value,
         index=True,
     )
     verified_by_admin_id: Mapped[str | None] = mapped_column(
@@ -169,6 +189,10 @@ class Payment(Base):
     verified_at: Mapped[datetime | None] = mapped_column(
         sa.DateTime(timezone=True), nullable=True
     )
+    receipt_path: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
+    receipt_name: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
+    receipt_mime: Mapped[str | None] = mapped_column(sa.String(100), nullable=True)
+    receipt_size: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, default=utcnow
     )

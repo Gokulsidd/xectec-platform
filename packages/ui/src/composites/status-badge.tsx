@@ -12,8 +12,18 @@ interface StatusMeta {
 
 const STATUS_MAP: Record<string, StatusMeta> = {
   // Subscription & Workspace statuses
+  queued_registration: {
+    label: "Queued Registration",
+    variant: "info",
+    dotColor: "bg-[var(--xt-brand)]",
+  },
   active: { label: "Active", variant: "success", dotColor: "bg-[var(--xt-success)]" },
-  trialing: { label: "Trialing", variant: "info", dotColor: "bg-[var(--xt-brand)]" },
+  trialing: { label: "Free Trial", variant: "info", dotColor: "bg-[var(--xt-brand)]" },
+  trial_expired: {
+    label: "Trial Expired",
+    variant: "warning",
+    dotColor: "bg-[var(--xt-warning)]",
+  },
   pending_payment: {
     label: "Pending payment",
     variant: "warning",
@@ -32,12 +42,13 @@ const STATUS_MAP: Record<string, StatusMeta> = {
 
   // Invoice & Payment statuses
   open: { label: "Open", variant: "warning", dotColor: "bg-[var(--xt-warning)]" },
+  overdue: { label: "Overdue", variant: "danger", dotColor: "bg-[var(--xt-danger)]" },
   partially_paid: {
     label: "Partially paid",
     variant: "warning",
     dotColor: "bg-[var(--xt-warning)]",
   },
-  paid: { label: "Paid", variant: "success", dotColor: "bg-[var(--xt-success)]" },
+  paid: { label: "Paid / Settled", variant: "success", dotColor: "bg-[var(--xt-success)]" },
   voided: { label: "Voided", variant: "neutral", dotColor: "bg-[var(--xt-neutral)]" },
   pending_verification: {
     label: "Pending verification",

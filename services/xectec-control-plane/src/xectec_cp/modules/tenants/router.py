@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from xectec_cp.core.db import get_db
@@ -12,6 +12,7 @@ from xectec_cp.modules.billing.schemas import (
     SubmitPaymentReferenceRequest,
 )
 from xectec_cp.modules.billing.service import (
+    get_invoice_attachment_file,
     serialize_invoice,
     submit_customer_payment,
 )
@@ -98,6 +99,31 @@ async def console_overview_route(
 ):
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return await get_console_overview(db, user=user, workspace_id=workspace_id)
+
+
+@console_router.get("/invoices/{invoice_id}/attachment")
+async def console_download_invoice_attachment(
+    invoice_id: str,
+    download: bool = Query(default=False),
+    workspace_id: str | None = Query(default=None, alias="workspaceId"),
+    user: User = Depends(get_current_customer),
+    db: AsyncSession = Depends(get_db),
+):
+    """Allow authenticated workspace members to view/download only their own workspace's invoice attachment."""
+    ws, _ = await resolve_customer_workspace(db, user=user, workspace_id=workspace_id)
+    file_path, filename, mime_type = await get_invoice_attachment_file(
+        db, invoice_id=invoice_id, workspace_id=ws.id
+    )
+    disposition = "attachment" if download else "inline"
+    return FileResponse(
+        path=file_path,
+        media_type=mime_type,
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{filename}"',
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @console_router.post(

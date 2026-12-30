@@ -98,7 +98,9 @@ export async function getPlanCatalog(
 ): Promise<LoadedCatalogResult> {
   const currency = normalizeCurrency(requestedCurrency);
   const apiUrl =
-    process.env.CONTROL_PLANE_INTERNAL_URL || "http://localhost:8000";
+    process.env.CONTROL_PLANE_INTERNAL_URL ||
+    process.env.CONTROL_PLANE_API_URL ||
+    "http://localhost:8000";
 
   if (isValidHttpUrl(apiUrl)) {
     const liveCatalog = await fetchCatalogFromControlPlane(apiUrl, currency);

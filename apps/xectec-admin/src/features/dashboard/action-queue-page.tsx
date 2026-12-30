@@ -9,7 +9,7 @@ import {
   CalendarClock,
   CreditCard,
   HardDrive,
-  Inbox,
+  PhoneCall,
   RefreshCw,
   Send,
   Terminal,
@@ -50,7 +50,7 @@ export function ActionQueueDashboard() {
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ["admin"] });
       toast.success(
-        `Lifecycle sweep complete: ${res.trialsToGrace} trial→grace, ${res.graceToSuspended} grace→suspended, ${res.expiredOverridesRecomputed} override(s) expired.`
+        `Lifecycle sweep complete: ${res.trialsToGrace} trial(s) flagged expired, ${res.expiredOverridesRecomputed} override(s) expired.`
       );
     },
     onError: (err) => toast.error(getAdminErrorMessage(err)),
@@ -73,8 +73,8 @@ export function ActionQueueDashboard() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Operational Cockpit"
-        title="Action Queue & Subscription Health"
-        subtitle="Real-time view of payment references awaiting Finance verification, Gold inquiries, expiring subscriptions, high storage alerts, and Workspace sync health."
+        title="Action Queue & Onboarding Health"
+        subtitle="Track queued customer registrations awaiting verification calls, expired trials needing follow-up, pending manual invoices, and App Node sync status."
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -129,38 +129,37 @@ export function ActionQueueDashboard() {
         </div>
       ) : (
         <>
-          {/* Immediate Attention Queue */}
           <div className="space-y-3">
             <h2 className="xt-label-micro">Needs Attention Now</h2>
             <KpiStrip>
               <KpiCard
-                label="Pending Payment Refs"
-                value={ov.pendingPayments}
-                helper="Click to open Finance queue"
+                label="Queued Registrations"
+                value={ov.queuedRegistrations}
+                helper="Call, verify & start free trial"
+                icon={<PhoneCall className="h-4 w-4" />}
+                tone={ov.queuedRegistrations > 0 ? "brand" : "success"}
+                onClick={() => router.push("/customers?status=queued_registration")}
+              />
+              <KpiCard
+                label="Trial Expired"
+                value={ov.trialExpiredWorkspaces}
+                helper="Flagged for manual follow-up"
+                icon={<CalendarClock className="h-4 w-4" />}
+                tone={ov.trialExpiredWorkspaces > 0 ? "warning" : "default"}
+                onClick={() => router.push("/customers?status=trial_expired")}
+              />
+              <KpiCard
+                label="Pending Invoices"
+                value={ov.pendingInvoices}
+                helper="Check payment & mark Paid / Settled"
                 icon={<CreditCard className="h-4 w-4" />}
-                tone={ov.pendingPayments > 0 ? "warning" : "success"}
-                onClick={() => router.push("/payments")}
-              />
-              <KpiCard
-                label="Open Gold Inquiries"
-                value={ov.openInquiries}
-                helper="Click to convert enterprise leads"
-                icon={<Inbox className="h-4 w-4" />}
-                tone={ov.openInquiries > 0 ? "brand" : "default"}
-                onClick={() => router.push("/inquiries")}
-              />
-              <KpiCard
-                label="High Storage (>=85%)"
-                value={ov.highStorageWorkspaces}
-                helper="Workspaces nearing quota"
-                icon={<HardDrive className="h-4 w-4" />}
-                tone={ov.highStorageWorkspaces > 0 ? "warning" : "default"}
-                onClick={() => router.push("/workspaces")}
+                tone={ov.pendingInvoices > 0 ? "warning" : "success"}
+                onClick={() => router.push("/payments?status=pending")}
               />
               <KpiCard
                 label="Failed Outbox Syncs"
                 value={ov.failedOutboxEvents}
-                helper="Workspace webhook delivery queue"
+                helper="App Node webhook delivery queue"
                 icon={<AlertTriangle className="h-4 w-4" />}
                 tone={ov.failedOutboxEvents > 0 ? "danger" : "success"}
                 onClick={() => router.push("/settings?tab=outbox")}
@@ -168,56 +167,50 @@ export function ActionQueueDashboard() {
             </KpiStrip>
           </div>
 
-          {/* Fleet & Subscription Totals */}
           <div className="space-y-3">
-            <h2 className="xt-label-micro">Subscription Fleet Summary</h2>
+            <h2 className="xt-label-micro">Customer &amp; Subscription Summary</h2>
             <KpiStrip>
               <KpiCard
-                label="Active & Trialing"
-                value={`${ov.activeWorkspaces} / ${ov.trialingWorkspaces}`}
-                helper={`${ov.totalWorkspaces} total workspaces`}
+                label="Active Paid"
+                value={ov.activeWorkspaces}
+                helper={`${ov.totalWorkspaces} total customers`}
                 icon={<Building2 className="h-4 w-4" />}
                 tone="success"
-                onClick={() => router.push("/workspaces")}
+                onClick={() => router.push("/customers?status=active")}
               />
               <KpiCard
-                label="Pending Payment"
-                value={ov.pendingPaymentWorkspaces}
-                helper="Awaiting initial invoice settlement"
-                tone={ov.pendingPaymentWorkspaces > 0 ? "warning" : "default"}
-                onClick={() => router.push("/workspaces")}
-              />
-              <KpiCard
-                label="Grace / Suspended"
-                value={`${ov.graceReadOnlyWorkspaces} / ${ov.suspendedWorkspaces}`}
-                helper={`${ov.expiringIn14Days} expiring in 14d`}
+                label="Active Free Trials"
+                value={ov.trialingWorkspaces}
+                helper={`${ov.expiringIn14Days} ending within 14d`}
                 icon={<CalendarClock className="h-4 w-4" />}
-                tone={
-                  ov.suspendedWorkspaces > 0
-                    ? "danger"
-                    : ov.graceReadOnlyWorkspaces > 0
-                      ? "warning"
-                      : "default"
-                }
-                onClick={() => router.push("/workspaces")}
+                tone="brand"
+                onClick={() => router.push("/customers?status=trialing")}
+              />
+              <KpiCard
+                label="High Storage (>=85%)"
+                value={ov.highStorageWorkspaces}
+                helper="Customers nearing storage quota"
+                icon={<HardDrive className="h-4 w-4" />}
+                tone={ov.highStorageWorkspaces > 0 ? "warning" : "default"}
+                onClick={() => router.push("/customers")}
               />
               <KpiCard
                 label="Total Licensed Seats"
                 value={ov.totalLicensedSeats.toLocaleString()}
-                helper="Across all provisioned tenants"
+                helper="Across all provisioned customers"
                 icon={<Users className="h-4 w-4" />}
+                onClick={() => router.push("/customers")}
               />
             </KpiStrip>
           </div>
 
-          {/* Day-2 Operations Automation Controls */}
           {canOps && (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Card accentStrip>
                 <CardHeader>
-                  <CardTitle>Subscription Lifecycle &amp; Dunning Sweep</CardTitle>
+                  <CardTitle>Trial &amp; Override Lifecycle Sweep</CardTitle>
                   <CardDescription>
-                    Evaluates expired trials, past-due renewals, grace read-only expirations, and time-bounded overrides immediately.
+                    Flags elapsed free trials as Trial Expired (without auto-lockout) and revokes expired temporary overrides.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -238,7 +231,7 @@ export function ActionQueueDashboard() {
                 <CardHeader>
                   <CardTitle>App Workspace Outbox Relay</CardTitle>
                   <CardDescription>
-                    Pushes pending signed HMAC events (provisions, Ed25519 entitlement updates, user revocations) to regional app1/app2 nodes.
+                    Pushes pending signed HMAC events (provisions, Ed25519 entitlement updates, user syncs) to regional App Nodes.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

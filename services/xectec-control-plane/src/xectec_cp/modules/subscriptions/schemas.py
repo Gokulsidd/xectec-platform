@@ -56,7 +56,7 @@ class UpdateInquiryRequest(CamelModel):
 
 
 class ConvertInquiryRequest(CamelModel):
-    plan_code: Literal["bronze", "silver", "gold"] = "gold"
+    plan_code: Literal["individual", "bronze", "silver", "gold"] = "gold"
     billing_cycle: Literal["monthly", "yearly"] = "yearly"
     currency_code: Literal["THB", "INR", "USD"] = "THB"
     seat_count: int = Field(ge=1, le=50000)
@@ -68,11 +68,15 @@ class ConvertInquiryRequest(CamelModel):
 
 class AdminActionQueueOverviewOut(CamelModel):
     total_workspaces: int
+    queued_registrations: int = 0
     active_workspaces: int
     trialing_workspaces: int
+    trial_expired_workspaces: int = 0
     pending_payment_workspaces: int
     grace_read_only_workspaces: int
     suspended_workspaces: int
+    rejected_workspaces: int = 0
+    pending_invoices: int = 0
     pending_payments: int
     open_inquiries: int
     expiring_in_14_days: int
@@ -103,12 +107,63 @@ class AdminWorkspaceDetailOut(CamelModel):
     timeline: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class AdminStartTrialRequest(CamelModel):
+    phone: str | None = Field(default=None, max_length=40)
+    phone_verified: bool = True
+    tax_id: str | None = Field(default=None, max_length=64)
+    billing_address: str | None = Field(default=None, max_length=500)
+    plan_code: Literal["individual", "bronze", "silver", "gold"]
+    billing_cycle: Literal["monthly", "yearly"] = "yearly"
+    currency_code: Literal["THB", "INR", "USD"] = "THB"
+    seat_limit: int = Field(ge=1, le=50000)
+    trial_days: int = Field(default=14, ge=1, le=365)
+    app_node_id: str | None = None
+    manual_launch_url: str | None = Field(default=None, max_length=512)
+    onboarding_notes: str | None = Field(default=None, max_length=2000)
+    send_app_url_email: bool = True
+
+
+class AdminStartTrialResponse(CamelModel):
+    customer: AdminWorkspaceDetailOut
+    app_url: str
+    email_sent: bool
+    email_error: str | None = None
+
+
+class AdminResendAppUrlResponse(CamelModel):
+    app_url: str
+    to_email: str
+    email_sent: bool
+    email_error: str | None = None
+
+
+class AdminRejectRegistrationRequest(CamelModel):
+    reason: str = Field(min_length=4, max_length=400)
+
+
+class AdminUpdateCustomerProfileRequest(CamelModel):
+    organization_name: str | None = Field(default=None, min_length=2, max_length=180)
+    contact_phone: str | None = Field(default=None, max_length=40)
+    phone_verified: bool | None = None
+    tax_id: str | None = Field(default=None, max_length=64)
+    billing_address: str | None = Field(default=None, max_length=500)
+    manual_launch_url: str | None = Field(default=None, max_length=512)
+    onboarding_notes: str | None = Field(default=None, max_length=2000)
+
+
 class AdminWorkspaceControlRequest(CamelModel):
     expected_version: int = Field(ge=1)
     app_node_id: str | None = None
-    plan_code: Literal["free", "bronze", "silver", "gold"] | None = None
+    plan_code: Literal["individual", "bronze", "silver", "gold"] | None = None
     seat_limit: int | None = Field(default=None, ge=1, le=50000)
-    status: Literal["active", "grace_read_only", "suspended", "archived"] | None = None
+    status: Literal[
+        "trialing",
+        "trial_expired",
+        "active",
+        "grace_read_only",
+        "suspended",
+        "archived",
+    ] | None = None
     extend_days: int | None = Field(default=None, ge=1, le=1825)
     reason: str = Field(min_length=4, max_length=400)
 
@@ -130,6 +185,11 @@ class LifecycleSweepOut(CamelModel):
 __all__ = [
     "AdminActionQueueOverviewOut",
     "AdminAddMemberRequest",
+    "AdminRejectRegistrationRequest",
+    "AdminResendAppUrlResponse",
+    "AdminStartTrialRequest",
+    "AdminStartTrialResponse",
+    "AdminUpdateCustomerProfileRequest",
     "AdminWorkspaceControlRequest",
     "AdminWorkspaceDetailOut",
     "AdminWorkspaceListItem",

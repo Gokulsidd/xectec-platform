@@ -13,7 +13,6 @@ from xectec_cp.core.errors import ProblemDetailError
 from xectec_cp.core.security import generate_opaque_token, hash_token
 from xectec_cp.modules.app_nodes.models import AppNode
 from xectec_cp.modules.billing.models import Invoice, InvoiceType
-from xectec_cp.modules.billing.providers import get_payment_provider
 from xectec_cp.modules.billing.service import (
     create_invoice_for_workspace,
     serialize_invoice,
@@ -21,16 +20,11 @@ from xectec_cp.modules.billing.service import (
 from xectec_cp.modules.catalog.models import Plan, PlanVersion
 from xectec_cp.modules.entitlements.models import WorkspaceUsageMetric
 from xectec_cp.modules.entitlements.schemas import UsageMetricOut
-from xectec_cp.modules.entitlements.service import recompute_and_sign_entitlements
 from xectec_cp.modules.governance.service import record_audit
 from xectec_cp.modules.identity.models import User, UserStatus
 from xectec_cp.modules.identity.service import (
     _issue_customer_session,
     verify_customer_otp,
-)
-from xectec_cp.modules.subscriptions.lifecycle import (
-    assign_workspace_to_node,
-    enqueue_initial_workspace_sync,
 )
 from xectec_cp.modules.subscriptions.models import (
     PaymentMode,
@@ -47,6 +41,7 @@ from xectec_cp.modules.tenants.models import (
     WorkspaceInvite,
     WorkspaceMembership,
     WorkspaceRole,
+    WorkspaceStatus,
 )
 from xectec_cp.modules.tenants.schemas import (
     AcceptInviteRequest,
@@ -137,7 +132,21 @@ async def serialize_workspace_summary(
         if ws.app_node_id
         else None
     )
+    owner = (
+        await db.execute(
+            select(User)
+            .join(WorkspaceMembership, WorkspaceMembership.user_id == User.id)
+            .where(
+                WorkspaceMembership.workspace_id == ws.id,
+                WorkspaceMembership.role == WorkspaceRole.ORG_OWNER.value,
+                WorkspaceMembership.status == MembershipStatus.ACTIVE.value,
+            )
+            .order_by(WorkspaceMembership.joined_at.asc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
     active_seats = await count_active_seats(db, ws.id)
+    effective_launch_url = ws.manual_launch_url or (node.launch_url if node else None)
     return WorkspaceSummaryOut(
         id=ws.id,
         organization_id=org.id,
@@ -146,9 +155,21 @@ async def serialize_workspace_summary(
         country_code=org.country_code,
         tax_id=org.tax_id,
         billing_address=org.billing_address,
+        requested_plan_code=ws.requested_plan_code,
+        contact_phone=ws.contact_phone or (owner.phone if owner else None),
+        phone_verified=ws.phone_verified,
+        phone_verified_at=ws.phone_verified_at,
+        terms_accepted_at=ws.terms_accepted_at,
+        trial_days_granted=ws.trial_days_granted,
+        manual_launch_url=ws.manual_launch_url,
+        onboarding_notes=ws.onboarding_notes,
+        rejected_reason=ws.rejected_reason,
+        owner_email=owner.email if owner else None,
+        owner_name=owner.full_name if owner else None,
+        owner_email_verified=bool(owner.is_email_verified) if owner else False,
         app_node_id=node.id if node else None,
         app_node_code=node.code if node else None,
-        launch_url=node.launch_url if node else None,
+        launch_url=effective_launch_url,
         deployment_mode=ws.deployment_mode,
         status=ws.status,
         seat_limit=ws.seat_limit,
@@ -238,37 +259,83 @@ async def register_workspace(
     payload: RegisterWorkspaceRequest,
     request_id: str | None = None,
 ) -> RegisterWorkspaceResponse:
-    is_individual = payload.org_type == "individual"
-    effective_plan_code = "free" if is_individual else payload.plan_code
-    effective_seats = 1 if is_individual else payload.seat_count
-    effective_activation = "instant" if is_individual else payload.activation_choice
+    """Simplified self-serve registration: captures customer card and queues for Admin onboarding call."""
+    if not payload.terms_accepted:
+        raise ProblemDetailError(
+            status_code=422,
+            code="terms_not_accepted",
+            title="Terms & Conditions Required",
+            detail="You must accept the Terms & Conditions to submit your registration.",
+            errors={"termsAccepted": ["Please accept the Terms & Conditions."]},
+        )
+
+    is_individual = (
+        payload.account_type == "individual"
+        or (payload.account_type is None and payload.org_type == "individual")
+    )
+    normalized_org_type = "individual" if is_individual else "organization"
 
     raw_org_name = (payload.organization_name or "").strip()
     if is_individual:
-        resolved_org_name = raw_org_name or f"{payload.full_name.strip()}'s Personal Workspace"
+        resolved_org_name = raw_org_name or f"{payload.full_name.strip()} (Individual)"
     else:
         if len(raw_org_name) < 2:
             raise ProblemDetailError(
                 status_code=422,
                 code="organization_name_required",
                 title="Organization Name Required",
-                detail="Please enter your school or company name for team/business registration.",
+                detail="Please enter your organization name.",
+                errors={"organizationName": ["Organization name is required."]},
             )
         resolved_org_name = raw_org_name
 
+    # Prevent duplicate queued registrations for the same user
+    existing_queued = (
+        await db.execute(
+            select(Workspace)
+            .join(WorkspaceMembership, WorkspaceMembership.workspace_id == Workspace.id)
+            .where(
+                WorkspaceMembership.user_id == user.id,
+                WorkspaceMembership.status == MembershipStatus.ACTIVE.value,
+                Workspace.status == WorkspaceStatus.QUEUED_REGISTRATION.value,
+            )
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if existing_queued is not None:
+        raise ProblemDetailError(
+            status_code=409,
+            code="registration_already_queued",
+            title="Registration Already Submitted",
+            detail="You already have a registration waiting for our team's verification call. Check your status in the Account Console.",
+        )
+
+    requested_plan_code = payload.requested_plan_code or (
+        "individual" if is_individual else "bronze"
+    )
     plan = (
         await db.execute(
             select(Plan)
             .options(selectinload(Plan.versions))
-            .where(Plan.code == effective_plan_code, Plan.is_active.is_(True))
+            .where(Plan.code == requested_plan_code, Plan.is_active.is_(True))
         )
     ).scalar_one_or_none()
     if plan is None:
+        plan = (
+            await db.execute(
+                select(Plan)
+                .options(selectinload(Plan.versions))
+                .where(Plan.is_active.is_(True))
+                .order_by(Plan.display_order.asc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+    if plan is None:
         raise ProblemDetailError(
-            status_code=404,
-            code="plan_not_found",
-            title="Plan Not Found",
-            detail=f"Plan '{effective_plan_code}' does not exist.",
+            status_code=503,
+            code="catalog_not_seeded",
+            title="Plans Unavailable",
+            detail="No active plans are configured yet.",
         )
     ver = next((v for v in plan.versions if v.is_current), None)
     if ver is None:
@@ -276,82 +343,39 @@ async def register_workspace(
             status_code=404,
             code="plan_version_missing",
             title="Plan Version Missing",
-            detail=f"Plan '{effective_plan_code}' has no active version.",
+            detail=f"Plan '{plan.code}' has no active version.",
         )
 
-    if effective_seats < ver.min_users:
-        raise ProblemDetailError(
-            status_code=422,
-            code="seats_below_minimum",
-            title="Minimum Seats Not Met",
-            detail=f"{ver.name} requires a minimum of {ver.min_users} users.",
-        )
-    if ver.max_users is not None and effective_seats > ver.max_users:
-        raise ProblemDetailError(
-            status_code=422,
-            code="seats_above_maximum",
-            title="Seat Limit Exceeded",
-            detail=f"{ver.name} supports up to {ver.max_users} users.",
-        )
+    country_code = payload.country_code.strip().upper()
+    currency_map = {"TH": "THB", "IN": "INR", "US": "USD"}
+    default_currency = currency_map.get(country_code, "USD")
+    clean_phone = payload.phone.strip()
 
     user.full_name = payload.full_name.strip()
-    if payload.phone:
-        user.phone = payload.phone.strip()
+    user.phone = clean_phone
 
     now = utcnow()
     org = Organization(
         name=resolved_org_name,
-        org_type=payload.org_type,
-        country_code=payload.country_code.strip().upper(),
-        tax_id=None if is_individual else (payload.tax_id.strip() if payload.tax_id else None),
-        billing_address=(
-            None
-            if is_individual
-            else (payload.billing_address.strip() if payload.billing_address else None)
-        ),
+        org_type=normalized_org_type,
+        country_code=country_code,
+        tax_id=None,
+        billing_address=None,
     )
     db.add(org)
     await db.flush()
 
-    is_free = plan.code == "free"
-    is_trial = (
-        not is_individual
-        and plan.code == "bronze"
-        and effective_activation == "trial"
-        and ver.trial_days > 0
-    )
-
-    if is_free:
-        ws_status = "active"
-        sub_status = SubscriptionStatus.ACTIVE.value
-        pay_mode = PaymentMode.SYSTEM_FREE.value
-        trial_end = None
-        period_start = now
-        period_end = None
-        needs_invoice = False
-    elif is_trial:
-        ws_status = "trialing"
-        sub_status = SubscriptionStatus.TRIALING.value
-        pay_mode = PaymentMode.SYSTEM_TRIAL.value
-        trial_end = now + timedelta(days=ver.trial_days)
-        period_start = now
-        period_end = trial_end
-        needs_invoice = False
-    else:
-        ws_status = "pending_payment"
-        sub_status = SubscriptionStatus.PENDING_PAYMENT.value
-        pay_mode = PaymentMode.MANUAL_INVOICE.value
-        trial_end = None
-        period_start = None
-        period_end = None
-        needs_invoice = True
-
+    initial_seats = 1 if is_individual else max(1, ver.min_users)
     ws = Workspace(
         organization_id=org.id,
         deployment_mode=DeploymentMode.SHARED_CLOUD.value,
-        status=ws_status,
-        seat_limit=effective_seats,
+        status=WorkspaceStatus.QUEUED_REGISTRATION.value,
+        seat_limit=initial_seats,
         storage_quota_bytes=ver.storage_quota_bytes,
+        requested_plan_code=plan.code,
+        contact_phone=clean_phone,
+        phone_verified=False,
+        terms_accepted_at=now,
     )
     db.add(ws)
     await db.flush()
@@ -369,14 +393,14 @@ async def register_workspace(
         workspace_id=ws.id,
         plan_id=plan.id,
         plan_version_id=ver.id,
-        billing_cycle=payload.billing_cycle,
-        payment_mode=pay_mode,
-        currency_code=payload.currency_code,
-        seat_count=effective_seats,
-        status=sub_status,
-        trial_ends_at=trial_end,
-        period_start_at=period_start,
-        period_end_at=period_end,
+        billing_cycle="yearly",
+        payment_mode=PaymentMode.SYSTEM_TRIAL.value,
+        currency_code=default_currency,
+        seat_count=initial_seats,
+        status=SubscriptionStatus.QUEUED_REGISTRATION.value,
+        trial_ends_at=None,
+        period_start_at=None,
+        period_end_at=None,
     )
     db.add(sub)
     await db.flush()
@@ -385,78 +409,33 @@ async def register_workspace(
         SubscriptionEvent(
             subscription_id=sub.id,
             workspace_id=ws.id,
-            event_type="subscription.created",
+            event_type="registration.queued",
             from_status=None,
             to_status=sub.status,
             actor_type="customer",
             actor_id=user.id,
             metadata_json={
-                "planCode": plan.code,
-                "seats": effective_seats,
-                "activationChoice": effective_activation,
-                "orgType": payload.org_type,
+                "accountType": normalized_org_type,
+                "requestedPlanCode": plan.code,
+                "countryCode": country_code,
+                "phone": clean_phone,
             },
         )
     )
-
-    invoice_out = None
-    payment_instructions = None
-
-    if needs_invoice:
-        inv = await create_invoice_for_workspace(
-            db,
-            workspace_id=ws.id,
-            subscription_id=sub.id,
-            plan_code=plan.code,
-            plan_version_id=ver.id,
-            billing_cycle=payload.billing_cycle,
-            seat_count=effective_seats,
-            currency_code=payload.currency_code,
-            country_code=org.country_code,
-            invoice_type=InvoiceType.INITIAL,
-        )
-        loaded_inv = (
-            await db.execute(
-                select(Invoice)
-                .options(selectinload(Invoice.lines), selectinload(Invoice.payments))
-                .where(Invoice.id == inv.id)
-            )
-        ).scalar_one()
-        invoice_out = serialize_invoice(loaded_inv)
-        provider = get_payment_provider("manual_invoice")
-        payment_instructions = provider.prepare_instructions(
-            invoice_number=inv.invoice_number,
-            total_minor=inv.total_minor,
-            currency_code=inv.currency_code,
-        ).instructions
-        # Compute initial snapshot (pending_payment) without pushing to a node yet
-        await recompute_and_sign_entitlements(db, workspace_id=ws.id, enqueue_push=False)
-    else:
-        # Instant Free / Bronze Trial -> auto-assign least-loaded self-serve app node!
-        node = await assign_workspace_to_node(
-            db,
-            workspace=ws,
-            target_node_id=None,
-            region_code=org.country_code,
-            self_serve_only=True,
-        )
-        await enqueue_initial_workspace_sync(
-            db, workspace=ws, organization=org, node=node
-        )
-        await recompute_and_sign_entitlements(db, workspace_id=ws.id, enqueue_push=True)
 
     record_audit(
         db,
         actor_type="customer",
         actor_id=user.id,
-        action="workspace.registered",
+        action="workspace.registration_queued",
         target_type="workspace",
         target_id=ws.id,
         after_json={
             "organizationName": org.name,
-            "planCode": plan.code,
+            "accountType": normalized_org_type,
+            "requestedPlanCode": plan.code,
+            "countryCode": country_code,
             "status": ws.status,
-            "seatLimit": ws.seat_limit,
         },
         request_id=request_id,
     )
@@ -465,8 +444,8 @@ async def register_workspace(
     return RegisterWorkspaceResponse(
         workspace=await serialize_workspace_summary(db, ws),
         subscription=await serialize_subscription_summary(db, sub),
-        invoice=invoice_out,
-        payment_instructions=payment_instructions,
+        invoice=None,
+        payment_instructions=None,
     )
 
 
@@ -514,19 +493,6 @@ async def get_console_overview(
         else None
     )
 
-    open_inv = next((i for i in invs if i.status in {"open", "partially_paid"}), None)
-    payment_instructions = (
-        get_payment_provider("manual_invoice")
-        .prepare_instructions(
-            invoice_number=open_inv.invoice_number,
-            total_minor=max(0, open_inv.total_minor - open_inv.amount_paid_minor),
-            currency_code=open_inv.currency_code,
-        )
-        .instructions
-        if open_inv
-        else None
-    )
-
     all_mems = (
         await db.execute(
             select(WorkspaceMembership, Workspace, Organization)
@@ -544,7 +510,7 @@ async def get_console_overview(
         subscription=await serialize_subscription_summary(db, sub),
         usage=usage_out,
         invoices=[serialize_invoice(i) for i in invs],
-        payment_instructions=payment_instructions,
+        payment_instructions=None,
         my_role=mem.role,
         available_workspaces=[
             {

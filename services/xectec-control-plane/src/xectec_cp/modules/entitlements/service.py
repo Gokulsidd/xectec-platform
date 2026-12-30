@@ -346,7 +346,16 @@ async def resolve_dp_auth(
     org = org_by_id[ws.organization_id]
     assigned_node = nodes_by_id.get(ws.app_node_id or "")
 
-    # Block non-activated or suspended workspaces with clean billing recovery URL
+    # Block non-activated or suspended workspaces with clean portal recovery URL
+    if ws.status == WorkspaceStatus.QUEUED_REGISTRATION.value:
+        return DpAuthResolveResponse(
+            allowed=False,
+            reason="WORKSPACE_PENDING_VERIFICATION",
+            workspace_id=ws.id,
+            organization_name=org.name,
+            status=ws.status,
+            billing_url=f"{portal}/console",
+        )
     if ws.status == WorkspaceStatus.PENDING_PAYMENT.value:
         return DpAuthResolveResponse(
             allowed=False,
@@ -354,16 +363,20 @@ async def resolve_dp_auth(
             workspace_id=ws.id,
             organization_name=org.name,
             status=ws.status,
-            billing_url=f"{portal}/billing",
+            billing_url=f"{portal}/console",
         )
-    if ws.status in {WorkspaceStatus.SUSPENDED.value, WorkspaceStatus.ARCHIVED.value}:
+    if ws.status in {
+        WorkspaceStatus.SUSPENDED.value,
+        WorkspaceStatus.REJECTED.value,
+        WorkspaceStatus.ARCHIVED.value,
+    }:
         return DpAuthResolveResponse(
             allowed=False,
             reason="WORKSPACE_SUSPENDED",
             workspace_id=ws.id,
             organization_name=org.name,
             status=ws.status,
-            billing_url=f"{portal}/billing",
+            billing_url=f"{portal}/console",
         )
 
     # Graceful WRONG_NODE redirect (e.g. user assigned to app2 opens app1).

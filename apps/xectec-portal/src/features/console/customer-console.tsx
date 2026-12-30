@@ -4,15 +4,17 @@ import * as React from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   ArrowLeft,
-  ArrowUpRight,
   Building2,
   CalendarClock,
   Check,
+  Clock,
   ExternalLink,
   HardDrive,
   Layers,
   Minus,
+  PhoneCall,
   PlusCircle,
   RefreshCw,
   Server,
@@ -57,11 +59,10 @@ import {
   safeExternalUrl,
 } from "@/lib/money-helpers";
 import { portalQueryKeys } from "@/lib/query-keys";
-import { portalApi, type InvoiceRecord } from "@/services/domains/portal.api";
+import { portalApi } from "@/services/domains/portal.api";
 import { usePortalAuthStore } from "@/store/portal-auth-store";
 import { BillingPanel } from "./billing-panel";
 import { TeamPanel } from "./team-panel";
-import { UpgradePlanDialog } from "./upgrade-plan-dialog";
 
 const FEATURE_LABELS: Record<string, string> = {
   workspace_core: "Document Workspace Core",
@@ -85,9 +86,6 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
   const setActiveWorkspaceId = usePortalAuthStore((s) => s.setActiveWorkspaceId);
 
   const [tab, setTab] = React.useState(initialTab);
-  const [upgradeOpen, setUpgradeOpen] = React.useState(false);
-  const [preselectedInvoice, setPreselectedInvoice] =
-    React.useState<InvoiceRecord | null>(null);
 
   React.useEffect(() => {
     setTab(initialTab);
@@ -98,7 +96,7 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
     queryFn: () => portalApi.getConsoleOverview(activeWorkspaceId ?? undefined),
     refetchOnMount: "always",
     refetchInterval: (query) =>
-      query.state.data?.workspace.status === "pending_payment" ? 5000 : false,
+      query.state.data?.workspace.status === "queued_registration" ? 15000 : false,
   });
 
   const handleRefreshAll = () => {
@@ -130,14 +128,14 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
         <div className="xt-page-container max-w-xl">
           <Card accentStrip>
             <CardHeader>
-              <CardTitle>No Active Organization Workspace Yet</CardTitle>
+              <CardTitle>No Active Workspace Yet</CardTitle>
               <CardDescription>{getErrorMessage(overviewQuery.error)}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-3">
               <Button asChild>
                 <Link href="/signup">
                   <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                  Create Workspace
+                  Register for Free Trial
                 </Link>
               </Button>
               <Button variant="secondary" onClick={handleRefreshAll}>
@@ -159,12 +157,136 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
 
   const data = overviewQuery.data;
   const { workspace, subscription, usage, invoices, myRole } = data;
+
+  // Dedicated Pending Onboarding Verification view for queued registrations
+  if (workspace.status === "queued_registration") {
+    return (
+      <section className="xt-page-canvas min-h-[calc(100vh-8rem)] py-10">
+        <div className="xt-page-container max-w-2xl space-y-5">
+          <div className="flex items-center justify-between">
+            <Link
+              href="/pricing"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--xt-brand)] hover:text-[var(--xt-brand-hover)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back to plans &amp; pricing
+            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleRefreshAll}
+              disabled={overviewQuery.isFetching}
+            >
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", overviewQuery.isFetching && "animate-spin")}
+                aria-hidden="true"
+              />
+              Check Status
+            </Button>
+          </div>
+
+          <Card accentStrip featured>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="xt-eyebrow">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Onboarding Verification Pending
+                </div>
+                <StatusBadge status={workspace.status} />
+              </div>
+              <CardTitle className="mt-1 text-[22px]">
+                {workspace.organizationName}
+              </CardTitle>
+              <CardDescription>
+                Your registration is in our onboarding queue. Once our team completes your verification call, your free trial workspace will be provisioned and your App URL emailed immediately.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <Alert variant="info">
+                <PhoneCall className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <AlertTitle>Verification Call Scheduled</AlertTitle>
+                  <AlertDescription>
+                    We will call you at{" "}
+                    <strong className="font-mono">
+                      {workspace.contactPhone ?? "your registered phone"}
+                    </strong>{" "}
+                    to confirm your seats, tax/VAT/GST details, and free trial duration. This page refreshes automatically once activated.
+                  </AlertDescription>
+                </div>
+              </Alert>
+
+              <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                <div className="xt-surface-muted rounded-lg p-3.5">
+                  <dt className="xt-label-micro">Verified Email</dt>
+                  <dd className="mt-1 flex items-center gap-1.5 font-mono text-[var(--xt-ink)]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[var(--xt-success)]" />
+                    {workspace.ownerEmail}
+                  </dd>
+                </div>
+                <div className="xt-surface-muted rounded-lg p-3.5">
+                  <dt className="xt-label-micro">Phone &amp; Country</dt>
+                  <dd className="mt-1 font-mono text-[var(--xt-ink)]">
+                    {workspace.contactPhone ?? "—"} ({workspace.countryCode})
+                  </dd>
+                </div>
+                <div className="xt-surface-muted rounded-lg p-3.5">
+                  <dt className="xt-label-micro">Account Type</dt>
+                  <dd className="mt-1 capitalize font-semibold text-[var(--xt-ink)]">
+                    {workspace.orgType}
+                  </dd>
+                </div>
+                <div className="xt-surface-muted rounded-lg p-3.5">
+                  <dt className="xt-label-micro">Requested Plan</dt>
+                  <dd className="mt-1 capitalize font-semibold text-[var(--xt-ink)]">
+                    {workspace.requestedPlanCode ?? subscription.planName} (Free Trial)
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+    );
+  }
+
+  // Rejected registration view
+  if (workspace.status === "rejected") {
+    return (
+      <section className="xt-page-canvas min-h-[calc(100vh-8rem)] py-12">
+        <div className="xt-page-container max-w-xl">
+          <Card accentStrip>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <AlertCircle className="h-5 w-5 text-[var(--xt-danger)]" />
+                  Registration Closed
+                </CardTitle>
+                <StatusBadge status="rejected" />
+              </div>
+              <CardDescription>
+                {workspace.rejectedReason ||
+                  "Your registration request was closed by our onboarding team."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-3">
+              <Button asChild variant="secondary">
+                <Link href="/pricing">Return to Plans &amp; Pricing</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+    );
+  }
+
   const canManage = myRole === "org_owner" || myRole === "org_admin";
   const safeLaunchUrl = safeExternalUrl(workspace.launchUrl);
   const canLaunch =
     Boolean(safeLaunchUrl) &&
     (workspace.status === "active" ||
       workspace.status === "trialing" ||
+      workspace.status === "trial_expired" ||
       workspace.status === "grace_read_only");
 
   const storageUsedBytes = usage?.storageUsedBytes ?? 0;
@@ -175,44 +297,23 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
     (workspace.activeSeats / Math.max(1, workspace.seatLimit)) * 100
   );
 
-  // Determine top contextual subscription alert banner
+  // Contextual subscription banner (read-only guidance — no customer payment actions)
   let banner: { tone: "info" | "warning" | "danger"; message: string; cta?: string } | null =
     null;
   if (workspace.status === "suspended") {
     banner = {
       tone: "danger",
       message:
-        "Your workspace is currently suspended. Settle your open invoice reference below to restore access immediately.",
-      cta: "Go to Billing",
+        "Your workspace is currently suspended. Contact our billing team to resolve your account and restore access.",
+      cta: invoices.length > 0 ? "View Invoices" : undefined,
     };
-  } else if (workspace.status === "grace_read_only") {
+  } else if (workspace.status === "trial_expired") {
     banner = {
       tone: "warning",
-      message: `Workspace is in Read-Only grace mode until ${formatShortDate(subscription.graceEndsAt)}. Existing files remain downloadable, while uploads are paused.`,
-      cta: "Settle Invoice",
+      message:
+        "Your free trial period has concluded. Please coordinate with our team via email to settle your invoice and convert to a paid subscription.",
+      cta: invoices.length > 0 ? "View Invoices" : undefined,
     };
-  } else if (workspace.status === "pending_payment") {
-    const openInv = invoices.find(
-      (i) => i.status === "open" || i.status === "partially_paid"
-    );
-    const pendingRef = openInv?.payments.find(
-      (p) => p.status === "pending_verification"
-    );
-    if (pendingRef && openInv) {
-      banner = {
-        tone: "info",
-        message: `Payment reference ${pendingRef.transactionRef} submitted for ${openInv.invoiceNumber} — waiting for Finance verification (checking automatically).`,
-        cta: "View Billing",
-      };
-    } else {
-      banner = {
-        tone: "warning",
-        message: openInv
-          ? `Invoice ${openInv.invoiceNumber} sent — submit your Bank Transfer / PromptPay / PO reference ID under Billing to activate your App Workspace.`
-          : "Awaiting payment verification. Submit your Bank Transfer / PromptPay / PO reference ID under Billing to activate your App Workspace.",
-        cta: "Submit Reference",
-      };
-    }
   } else if (
     subscription.status === "trialing" &&
     typeof subscription.daysRemaining === "number" &&
@@ -220,14 +321,13 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
   ) {
     banner = {
       tone: "info",
-      message: `Your Bronze free trial ends in ${subscription.daysRemaining} day(s). Upgrade anytime to keep OCR Search and Document Chat uninterrupted.`,
-      cta: "Upgrade Now",
+      message: `Your ${subscription.planName} free trial ends in ${subscription.daysRemaining} day(s) (${formatShortDate(subscription.trialEndsAt)}).`,
+      cta: invoices.length > 0 ? "View Invoices" : undefined,
     };
   } else if (storagePct >= 85) {
     banner = {
       tone: storagePct >= 100 ? "danger" : "warning",
-      message: `Storage usage is at ${storagePct}% (${formatStorageBytes(storageUsedBytes)} of ${formatStorageBytes(workspace.storageQuotaBytes)}).`,
-      cta: "Expand Plan",
+      message: `Storage usage is at ${storagePct}% (${formatStorageBytes(storageUsedBytes)} of ${formatStorageBytes(workspace.storageQuotaBytes)}). Contact our team to expand capacity.`,
     };
   }
 
@@ -238,13 +338,7 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
           tone={banner.tone}
           message={banner.message}
           actionLabel={banner.cta}
-          onActionClick={() => {
-            if (banner?.cta === "Upgrade Now" || banner?.cta === "Expand Plan") {
-              setUpgradeOpen(true);
-            } else {
-              setTab("billing");
-            }
-          }}
+          onActionClick={banner.cta ? () => setTab("billing") : undefined}
         />
       )}
 
@@ -272,19 +366,14 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
             </Button>
           </div>
 
-          {/* Header + Workspace Switcher + Launch Button */}
           <PageHeader
             eyebrow={
               workspace.orgType === "individual"
-                ? "Personal Account Console"
+                ? "Individual Account Console"
                 : `Customer Console · ${myRole.replace(/_/g, " ")}`
             }
             title={workspace.organizationName}
-            subtitle={
-              workspace.orgType === "individual"
-                ? `Personal Free Plan · Region: ${workspace.countryCode}`
-                : `Plan: ${subscription.planName} (v${subscription.planVersion}) · Billing: ${subscription.billingCycle} · Region: ${workspace.countryCode}`
-            }
+            subtitle={`Plan: ${subscription.planName} · Billing: ${subscription.billingCycle} · Region: ${workspace.countryCode}`}
             actions={
               <div className="flex flex-wrap items-center gap-2.5">
                 {data.availableWorkspaces.length > 1 && (
@@ -305,17 +394,7 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
                   </Select>
                 )}
 
-                {canManage && (
-                  <Button
-                    variant="brand-outline"
-                    onClick={() => setUpgradeOpen(true)}
-                  >
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                    Upgrade / Add Seats
-                  </Button>
-                )}
-
-                {canLaunch && safeLaunchUrl ? (
+                {canLaunch && safeLaunchUrl && (
                   <Button asChild>
                     <a
                       href={safeLaunchUrl}
@@ -326,16 +405,11 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
                       <ExternalLink className="h-4 w-4" aria-hidden="true" />
                     </a>
                   </Button>
-                ) : (
-                  <Button variant="secondary" onClick={() => setTab("billing")}>
-                    Activate Workspace
-                  </Button>
                 )}
               </div>
             }
           />
 
-          {/* 4-Tab Enterprise Console */}
           <Tabs
             value={tab}
             onValueChange={(v) =>
@@ -344,18 +418,18 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
           >
             <TabsList>
               <TabsTrigger value="overview">Overview &amp; Subscription</TabsTrigger>
-              {(workspace.orgType !== "individual" || invoices.length > 0) && (
-                <TabsTrigger value="billing">
-                  Billing &amp; Invoices ({invoices.length})
-                </TabsTrigger>
-              )}
+              <TabsTrigger value="billing">
+                Invoices &amp; Status ({invoices.length})
+              </TabsTrigger>
               {workspace.orgType !== "individual" && (
                 <TabsTrigger value="team">
                   Team &amp; Seats ({workspace.activeSeats}/{workspace.seatLimit})
                 </TabsTrigger>
               )}
               <TabsTrigger value="settings">
-                {workspace.orgType === "individual" ? "Profile & Access" : "Organization & Access"}
+                {workspace.orgType === "individual"
+                  ? "Profile & Access"
+                  : "Organization & Access"}
               </TabsTrigger>
             </TabsList>
 
@@ -363,7 +437,7 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
             <TabsContent value="overview" className="space-y-6">
               <KpiStrip>
                 <KpiCard
-                  label="Subscription Tier"
+                  label="Subscription Plan"
                   value={subscription.planName}
                   helper={`Status: ${subscription.status.replace(/_/g, " ")}`}
                   icon={<Layers className="h-4 w-4" />}
@@ -372,17 +446,24 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
                       ? "success"
                       : workspace.status === "suspended"
                         ? "danger"
-                        : "brand"
+                        : workspace.status === "trial_expired"
+                          ? "warning"
+                          : "brand"
                   }
                 />
                 <KpiCard
                   label={
-                    subscription.status === "trialing" ? "Trial Ends" : "Current Period End"
+                    subscription.status === "trialing" ||
+                    subscription.status === "trial_expired"
+                      ? "Free Trial Ends"
+                      : "Current Period End"
                   }
                   value={
-                    typeof subscription.daysRemaining === "number"
-                      ? `${subscription.daysRemaining}d left`
-                      : "Perpetual"
+                    subscription.status === "trial_expired"
+                      ? "Ended"
+                      : typeof subscription.daysRemaining === "number"
+                        ? `${subscription.daysRemaining}d left`
+                        : "Active"
                   }
                   helper={
                     subscription.trialEndsAt
@@ -391,8 +472,9 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
                   }
                   icon={<CalendarClock className="h-4 w-4" />}
                   tone={
-                    typeof subscription.daysRemaining === "number" &&
-                    subscription.daysRemaining <= 7
+                    subscription.status === "trial_expired" ||
+                    (typeof subscription.daysRemaining === "number" &&
+                      subscription.daysRemaining <= 7)
                       ? "warning"
                       : "default"
                   }
@@ -403,7 +485,11 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
                   helper={`${seatPct}% seat utilization`}
                   icon={<Users className="h-4 w-4" />}
                   tone={seatPct >= 90 ? "warning" : "default"}
-                  onClick={() => setTab("team")}
+                  onClick={
+                    workspace.orgType !== "individual"
+                      ? () => setTab("team")
+                      : undefined
+                  }
                 />
                 <KpiCard
                   label="Storage Consumed"
@@ -421,15 +507,14 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
               </KpiStrip>
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {/* Live Usage Meters + Assigned Node */}
                 <Card className="lg:col-span-7" accentStrip>
                   <CardHeader>
                     <div className="flex items-center justify-between">
-                      <CardTitle>Live Quota &amp; Workspace Status</CardTitle>
+                      <CardTitle>Live Quota &amp; Workspace Access</CardTitle>
                       <StatusBadge status={workspace.status} />
                     </div>
                     <CardDescription>
-                      Storage and active-user telemetry synced periodically from your regional App Workspace node.
+                      Storage and active-user telemetry synced periodically from your assigned App Workspace node.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-5">
@@ -440,7 +525,7 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
                       percent={storagePct}
                     />
                     <UsageMeter
-                      label="Licensed Team Seats"
+                      label="Licensed Seats"
                       usedLabel={`${workspace.activeSeats} active`}
                       limitLabel={`${workspace.seatLimit} seats`}
                       percent={seatPct}
@@ -448,12 +533,10 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
 
                     <div className="xt-surface-muted flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
                       <div className="space-y-0.5">
-                        <div className="xt-label-micro">Assigned App Workspace Node</div>
+                        <div className="xt-label-micro">Assigned App Workspace URL</div>
                         <div className="flex items-center gap-2 font-mono text-xs font-semibold text-[var(--xt-ink)]">
                           <Server className="h-3.5 w-3.5 text-[var(--xt-brand)]" />
-                          <span>
-                            {workspace.launchUrl ?? "Assigned upon payment verification"}
-                          </span>
+                          <span>{workspace.launchUrl ?? "Pending assignment"}</span>
                         </div>
                       </div>
                       {workspace.launchUrl && <CopyChip value={workspace.launchUrl} />}
@@ -484,7 +567,6 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
                   </CardContent>
                 </Card>
 
-                {/* Entitled Features Matrix */}
                 <Card className="lg:col-span-5" accentStrip>
                   <CardHeader>
                     <CardTitle>Entitled Capabilities</CardTitle>
@@ -526,22 +608,17 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
               </div>
             </TabsContent>
 
-            {/* TAB 2: BILLING & INVOICES */}
+            {/* TAB 2: READ-ONLY INVOICES & STATUS */}
             <TabsContent value="billing">
-              <BillingPanel
-                workspaceId={workspace.id}
-                invoices={invoices}
-                paymentInstructions={data.paymentInstructions}
-                canManageBilling={canManage}
-                preselectedInvoice={preselectedInvoice}
-                onClearPreselected={() => setPreselectedInvoice(null)}
-              />
+              <BillingPanel workspaceId={workspace.id} invoices={invoices} />
             </TabsContent>
 
             {/* TAB 3: TEAM & SEATS */}
-            <TabsContent value="team">
-              <TeamPanel workspaceId={workspace.id} canManageTeam={canManage} />
-            </TabsContent>
+            {workspace.orgType !== "individual" && (
+              <TabsContent value="team">
+                <TeamPanel workspaceId={workspace.id} canManageTeam={canManage} />
+              </TabsContent>
+            )}
 
             {/* TAB 4: ORGANIZATION & ACCESS */}
             <TabsContent value="settings" className="space-y-5">
@@ -549,16 +626,16 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Building2 className="h-4 w-4 text-[var(--xt-brand)]" />
-                    Organization Profile &amp; Identity Access
+                    Account Profile &amp; Access
                   </CardTitle>
                   <CardDescription>
-                    Legal billing entity details and regional workspace routing configuration.
+                    Registered contact details, tax profile, and regional App Workspace routing.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4 text-xs">
                   <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="xt-surface-muted p-3.5">
-                      <dt className="xt-label-micro">Organization Name</dt>
+                      <dt className="xt-label-micro">Account Name</dt>
                       <dd className="mt-1 font-semibold text-[var(--xt-ink)]">
                         {workspace.organizationName}
                       </dd>
@@ -566,15 +643,21 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
                     <div className="xt-surface-muted p-3.5">
                       <dt className="xt-label-micro">Workspace UUID</dt>
                       <dd className="mt-1">
-                        <CopyChip value={workspace.id} label={workspace.id.slice(0, 18) + "..."} />
+                        <CopyChip
+                          value={workspace.id}
+                          label={workspace.id.slice(0, 18) + "..."}
+                        />
                       </dd>
                     </div>
                     <div className="xt-surface-muted p-3.5">
-                      <dt className="xt-label-micro">Deployment Model</dt>
-                      <dd className="mt-1">
-                        <Badge variant="info">
-                          {workspace.deploymentMode.replace(/_/g, " ")}
-                        </Badge>
+                      <dt className="xt-label-micro">Contact Phone</dt>
+                      <dd className="mt-1 font-mono text-[var(--xt-ink)]">
+                        {workspace.contactPhone || "Not provided"}{" "}
+                        {workspace.phoneVerified && (
+                          <Badge variant="success" className="ml-1">
+                            Verified
+                          </Badge>
+                        )}
                       </dd>
                     </div>
                     <div className="xt-surface-muted p-3.5">
@@ -596,37 +679,12 @@ export function CustomerConsole({ initialTab = "overview" }: CustomerConsoleProp
                       </dd>
                     </div>
                   </dl>
-
-                  <Alert variant="info">
-                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                    <div>
-                      <AlertTitle>Microsoft Entra ID (/common) Sign-In</AlertTitle>
-                      <AlertDescription>
-                        All team members added in the Team tab sign in directly at{" "}
-                        <strong className="font-mono">
-                          {workspace.launchUrl ?? "your assigned app node URL"}
-                        </strong>{" "}
-                        using their Microsoft work or personal Microsoft account — no subdomain or manual admin tickets required.
-                      </AlertDescription>
-                    </div>
-                  </Alert>
                 </CardContent>
               </Card>
             </TabsContent>
           </Tabs>
         </div>
       </section>
-
-      <UpgradePlanDialog
-        open={upgradeOpen}
-        onOpenChange={setUpgradeOpen}
-        workspaceId={workspace.id}
-        currentSub={subscription}
-        onInvoiceCreated={(inv) => {
-          setTab("billing");
-          setPreselectedInvoice(inv);
-        }}
-      />
     </div>
   );
 }

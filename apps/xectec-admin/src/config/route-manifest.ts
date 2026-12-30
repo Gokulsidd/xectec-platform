@@ -22,9 +22,9 @@ const ALL_STAFF: readonly AdminRole[] = [
  */
 export const ADMIN_ROUTE_MANIFEST: readonly AdminRoutePolicy[] = [
   { prefix: "/login", isPublic: true },
+  { prefix: "/customers", allowedRoles: ALL_STAFF },
   { prefix: "/workspaces", allowedRoles: ALL_STAFF },
   { prefix: "/payments", allowedRoles: ALL_STAFF },
-  { prefix: "/inquiries", allowedRoles: ALL_STAFF },
   { prefix: "/activity", allowedRoles: ALL_STAFF },
   { prefix: "/settings", allowedRoles: ALL_STAFF },
   { prefix: "/", allowedRoles: ALL_STAFF },
@@ -46,7 +46,9 @@ export function canPerformOpsMutation(role?: string | null): boolean {
 }
 
 export function canPerformFinanceMutation(role?: string | null): boolean {
-  return role === "super_admin" || role === "finance_admin";
+  return (
+    role === "super_admin" || role === "ops_admin" || role === "finance_admin"
+  );
 }
 
 export function isSuperAdmin(role?: string | null): boolean {

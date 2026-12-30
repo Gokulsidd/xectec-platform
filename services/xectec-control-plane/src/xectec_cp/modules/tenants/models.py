@@ -16,11 +16,14 @@ class DeploymentMode(StrEnum):
 
 
 class WorkspaceStatus(StrEnum):
+    QUEUED_REGISTRATION = "queued_registration"
     PENDING_PAYMENT = "pending_payment"
     TRIALING = "trialing"
+    TRIAL_EXPIRED = "trial_expired"
     ACTIVE = "active"
     GRACE_READ_ONLY = "grace_read_only"
     SUSPENDED = "suspended"
+    REJECTED = "rejected"
     ARCHIVED = "archived"
 
 
@@ -88,13 +91,33 @@ class Workspace(Base):
     status: Mapped[str] = mapped_column(
         sa.String(32),
         nullable=False,
-        default=WorkspaceStatus.PENDING_PAYMENT.value,
+        default=WorkspaceStatus.QUEUED_REGISTRATION.value,
         index=True,
     )
-    seat_limit: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=2)
+    seat_limit: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
     storage_quota_bytes: Mapped[int] = mapped_column(
         sa.BigInteger, nullable=False, default=100 * 1024**3
     )
+    requested_plan_code: Mapped[str | None] = mapped_column(sa.String(32), nullable=True)
+    contact_phone: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
+    phone_verified: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, default=False
+    )
+    phone_verified_at: Mapped[datetime | None] = mapped_column(
+        sa.DateTime(timezone=True), nullable=True
+    )
+    phone_verified_by_admin_id: Mapped[str | None] = mapped_column(
+        sa.String(36),
+        sa.ForeignKey("admin_users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(
+        sa.DateTime(timezone=True), nullable=True
+    )
+    trial_days_granted: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    manual_launch_url: Mapped[str | None] = mapped_column(sa.String(512), nullable=True)
+    onboarding_notes: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    rejected_reason: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     external_dp_id: Mapped[str | None] = mapped_column(sa.String(128), nullable=True)
     version: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(

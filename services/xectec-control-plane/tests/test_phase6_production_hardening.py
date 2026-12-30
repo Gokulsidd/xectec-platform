@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 
+import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -43,38 +44,43 @@ def _valid_prod_kwargs() -> dict[str, object]:
     }
 
 
+async def _otp_token(client: AsyncClient, email: str, full_name: str) -> str:
+    send = await client.post("/api/v1/auth/otp/send", json={"email": email})
+    assert send.status_code == 200
+    verify = await client.post(
+        "/api/v1/auth/otp/verify",
+        json={"email": email, "code": send.json()["devOtp"], "fullName": full_name},
+    )
+    assert verify.status_code == 200
+    return verify.json()["accessToken"]
+
+
 def test_production_config_blocks_insecure_defaults() -> None:
     """APP_ENV=production MUST hard-fail on dev secrets, dev OTP/MS flags, non-secure cookies, or missing Ed25519 key."""
-    # 1. Valid production config succeeds
     ok = Settings(**_valid_prod_kwargs())
     assert ok.app_env == "production"
     assert ok.cookie_secure is True
 
-    # 2. Dev OTP echo blocked
     bad_otp = _valid_prod_kwargs()
     bad_otp["auth_echo_dev_otp"] = True
     with pytest.raises(ValidationError, match="Dev OTP echo"):
         Settings(**bad_otp)
 
-    # 3. Dev MS simulator blocked
     bad_ms = _valid_prod_kwargs()
     bad_ms["auth_allow_dev_ms_simulator"] = True
     with pytest.raises(ValidationError, match="MS simulator"):
         Settings(**bad_ms)
 
-    # 4. Insecure cookie blocked
     bad_cookie = _valid_prod_kwargs()
     bad_cookie["cookie_secure"] = False
     with pytest.raises(ValidationError, match="COOKIE_SECURE"):
         Settings(**bad_cookie)
 
-    # 5. Dev/weak secret blocked
     bad_secret = _valid_prod_kwargs()
     bad_secret["bridge_hmac_secret"] = "dev-not-safe-secret-12345678901234567890"
     with pytest.raises(ValidationError, match="bridge_hmac_secret"):
         Settings(**bad_secret)
 
-    # 6. Missing Ed25519 PEM blocked
     bad_key = _valid_prod_kwargs()
     bad_key["entitlement_signing_private_key_pem"] = ""
     with pytest.raises(ValidationError, match="ENTITLEMENT_SIGNING_PRIVATE_KEY_PEM"):
@@ -89,7 +95,6 @@ async def test_dp_hmac_rejects_missing_tampered_and_expired_signatures(
         "utf-8"
     )
 
-    # 1. Missing headers -> 401
     r_missing = await client.post(
         "/api/v1/dp/auth/resolve",
         content=payload,
@@ -98,7 +103,6 @@ async def test_dp_hmac_rejects_missing_tampered_and_expired_signatures(
     assert r_missing.status_code == 401
     assert r_missing.json()["code"] == "bridge_signature_missing"
 
-    # 2. Expired timestamp (> 5 min ago) -> 401
     old_ts = str(int(time.time()) - 600)
     old_sig = sign_bridge_payload(old_ts, payload)
     r_expired = await client.post(
@@ -113,7 +117,6 @@ async def test_dp_hmac_rejects_missing_tampered_and_expired_signatures(
     assert r_expired.status_code == 401
     assert r_expired.json()["code"] == "bridge_timestamp_expired"
 
-    # 3. Tampered payload with valid timestamp -> 401
     now_ts = str(int(time.time()))
     sig_for_original = sign_bridge_payload(now_ts, payload)
     tampered = json.dumps({"email": "admin@school.ac.th", "appNodeCode": "th-app-01"}).encode(
@@ -133,51 +136,47 @@ async def test_dp_hmac_rejects_missing_tampered_and_expired_signatures(
 
 
 @pytest.mark.asyncio
-async def test_individual_registration_requires_no_org_or_invoice_and_launches_locally(
+async def test_individual_registration_queues_cleanly_and_provisions_on_admin_trial(
     client: AsyncClient,
 ) -> None:
-    """Individual users register directly without Organization Name, Tax ID, or Invoice."""
-    ms_res = await client.post(
-        "/api/v1/auth/microsoft/verify",
-        json={
-            "email": "solo.creator@gmail.com",
-            "fullName": "Niran Solo",
-            "msOid": "oid-solo-creator",
-            "msTid": "9188040d-6c67-4c5b-b112-36a304b66dad",
-        },
+    """Individual users submit only basic fields (no Org Name), queue for Admin, and launch locally once Admin starts trial."""
+    token = await _otp_token(client, "solo.creator@gmail.com", "Niran Solo")
+    admin_login = await client.post(
+        "/api/v1/admin/auth/login",
+        json={"email": "ops@xectec.app", "password": "XecTecOps!2026"},
     )
-    assert ms_res.status_code == 200
-    token = ms_res.json()["accessToken"]
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['accessToken']}"}
 
     reg = await client.post(
         "/api/v1/onboarding/register",
         headers={"Authorization": f"Bearer {token}"},
         json={
-            "orgType": "individual",
+            "accountType": "individual",
             "countryCode": "TH",
             "fullName": "Niran Solo",
-            "planCode": "free",
+            "phone": "+66 80 111 2222",
+            "termsAccepted": True,
         },
     )
     assert reg.status_code == 201, reg.text
     body = reg.json()
     assert body["workspace"]["orgType"] == "individual"
-    assert body["workspace"]["organizationName"] == "Niran Solo's Personal Workspace"
-    assert body["workspace"]["status"] == "active"
+    assert body["workspace"]["status"] == "queued_registration"
     assert body["workspace"]["seatLimit"] == 1
-    assert body["workspace"]["launchUrl"] == "http://localhost:3012"
+    assert body["workspace"]["launchUrl"] is None
     assert body["invoice"] is None
-    assert body["paymentInstructions"] is None
 
-    # Business registration without organizationName MUST still fail with 422
+    # Organization registration without organizationName MUST fail with 422
+    org_token = await _otp_token(client, "no.org@gmail.com", "No Org")
     bad_biz = await client.post(
         "/api/v1/onboarding/register",
-        headers={"Authorization": f"Bearer {token}"},
+        headers={"Authorization": f"Bearer {org_token}"},
         json={
-            "orgType": "business",
+            "accountType": "organization",
             "countryCode": "TH",
-            "fullName": "Niran Solo",
-            "planCode": "free",
+            "fullName": "No Org",
+            "phone": "+66 80 111 3333",
+            "termsAccepted": True,
         },
     )
     assert bad_biz.status_code == 422
@@ -185,28 +184,36 @@ async def test_individual_registration_requires_no_org_or_invoice_and_launches_l
 
     # India personal user assigned to in-app-01 (http://localhost:3011) signing in on
     # local :3011 (th-app-01, same http://localhost:3011 host) MUST succeed without WRONG_NODE loop!
-    in_ms = await client.post(
-        "/api/v1/auth/microsoft/verify",
-        json={
-            "email": "gokul.india@gmail.com",
-            "fullName": "Gokul",
-            "msOid": "oid-gokul-india",
-            "msTid": "9188040d-6c67-4c5b-b112-36a304b66dad",
-        },
-    )
+    in_token = await _otp_token(client, "gokul.india@gmail.com", "Gokul")
     in_reg = await client.post(
         "/api/v1/onboarding/register",
-        headers={"Authorization": f"Bearer {in_ms.json()['accessToken']}"},
+        headers={"Authorization": f"Bearer {in_token}"},
         json={
-            "orgType": "individual",
+            "accountType": "individual",
             "countryCode": "IN",
             "fullName": "Gokul",
-            "planCode": "free",
+            "phone": "+91 9876500001",
+            "termsAccepted": True,
         },
     )
     assert in_reg.status_code == 201
-    assert in_reg.json()["workspace"]["appNodeCode"] == "in-app-01"
-    assert in_reg.json()["workspace"]["launchUrl"] == "http://localhost:3011"
+    in_ws_id = in_reg.json()["workspace"]["id"]
+
+    start_in = await client.post(
+        f"/api/v1/admin/customers/{in_ws_id}/start-trial",
+        headers=admin_headers,
+        json={
+            "phoneVerified": True,
+            "planCode": "individual",
+            "billingCycle": "monthly",
+            "currencyCode": "INR",
+            "seatLimit": 1,
+            "trialDays": 14,
+        },
+    )
+    assert start_in.status_code == 200
+    assert start_in.json()["customer"]["workspace"]["appNodeCode"] == "in-app-01"
+    assert start_in.json()["appUrl"] == "http://localhost:3011"
 
     dp_body = json.dumps(
         {"email": "gokul.india@gmail.com", "appNodeCode": "th-app-01"}
@@ -228,96 +235,89 @@ async def test_individual_registration_requires_no_org_or_invoice_and_launches_l
 
 
 @pytest.mark.asyncio
-async def test_admin_invoices_status_reasons_and_live_api_activity(
+async def test_admin_queue_manual_invoice_status_and_live_api_activity(
     client: AsyncClient,
 ) -> None:
-    """Admin sees why pending invoices/workspaces are waiting AND sees live redacted API activity."""
-    # 1. Register a Silver business workspace (generates open invoice with 0 payments)
-    ms_res = await client.post(
-        "/api/v1/auth/microsoft/verify",
-        json={
-            "email": "finance.buyer@siamcorp.co.th",
-            "fullName": "Narin Buyer",
-            "msOid": "oid-narin-buyer",
-            "msTid": "tid-siamcorp",
-        },
-    )
-    assert ms_res.status_code == 200
-    token = ms_res.json()["accessToken"]
-
+    """Admin sees queued registrations, manual pending invoices, and redacted live API activity."""
+    token = await _otp_token(client, "finance.buyer@siamcorp.co.th", "Narin Buyer")
     reg = await client.post(
         "/api/v1/onboarding/register",
         headers={"Authorization": f"Bearer {token}"},
         json={
-            "orgType": "business",
+            "accountType": "organization",
             "organizationName": "Siam Corp Ltd",
             "countryCode": "TH",
             "fullName": "Narin Buyer",
-            "planCode": "silver",
-            "billingCycle": "monthly",
-            "currencyCode": "THB",
-            "seatCount": 8,
+            "phone": "+66 2 555 9000",
+            "termsAccepted": True,
+            "requestedPlanCode": "silver",
         },
     )
     assert reg.status_code == 201, reg.text
-    inv_num = reg.json()["invoice"]["invoiceNumber"]
+    ws_id = reg.json()["workspace"]["id"]
 
-    # 2. Sign in as Super Admin
     admin_login = await client.post(
         "/api/v1/admin/auth/login",
         json={"email": "super@xectec.app", "password": "XecTecAdmin!2026"},
     )
     assert admin_login.status_code == 200, admin_login.text
-    admin_token = admin_login.json()["accessToken"]
-    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['accessToken']}"}
 
-    # 3. Verify GET /api/v1/admin/invoices explains why the invoice is pending
-    invs_res = await client.get("/api/v1/admin/invoices", headers=admin_headers)
-    assert invs_res.status_code == 200
-    inv_item = next(
-        (i for i in invs_res.json() if i["invoiceNumber"] == inv_num), None
-    )
-    assert inv_item is not None
-    assert inv_item["statusStage"] == "awaiting_customer"
-    assert "waiting for customer" in inv_item["statusReason"].lower()
-
-    # 4. Verify GET /api/v1/admin/workspaces explains why workspace is pending_payment
-    ws_res = await client.get("/api/v1/admin/workspaces", headers=admin_headers)
+    # Queued customer appears in Customers & Plans with clear status stage
+    ws_res = await client.get("/api/v1/admin/customers", headers=admin_headers)
     assert ws_res.status_code == 200
     ws_item = next(
-        (
-            w
-            for w in ws_res.json()
-            if w["workspace"]["organizationName"] == "Siam Corp Ltd"
-        ),
+        (w for w in ws_res.json() if w["workspace"]["id"] == ws_id),
         None,
     )
     assert ws_item is not None
-    assert ws_item["statusStage"] == "invoice_sent"
-    assert inv_num in ws_item["statusDetail"]
-    assert "waiting for customer" in ws_item["statusDetail"].lower()
+    assert ws_item["statusStage"] == "queued_registration"
 
-    # 5. Verify GET /api/v1/admin/api-activity captured onboarding & auth calls cleanly
+    # Manual pending invoice appears in Payments & Invoices
+    inv_res = await client.post(
+        "/api/v1/admin/invoices/manual",
+        headers=admin_headers,
+        data={
+            "workspaceId": ws_id,
+            "invoiceNumber": "SIAM-2026-01",
+            "planCode": "silver",
+            "billingCycle": "monthly",
+            "seatCount": "8",
+            "currencyCode": "THB",
+            "subtotalMinor": "552000",
+            "taxName": "VAT",
+            "taxRateBps": "700",
+            "taxMinor": "38640",
+            "totalMinor": "590640",
+            "paymentMethod": "bank_transfer",
+        },
+    )
+    assert inv_res.status_code == 201
+
+    invs_res = await client.get("/api/v1/admin/invoices?status=pending", headers=admin_headers)
+    assert invs_res.status_code == 200
+    inv_item = next(
+        (i for i in invs_res.json() if i["invoiceNumber"] == "SIAM-2026-01"), None
+    )
+    assert inv_item is not None
+    assert inv_item["statusStage"] == "pending"
+
+    # Live API activity captured calls without leaking passwords
     act_res = await client.get("/api/v1/admin/api-activity", headers=admin_headers)
     assert act_res.status_code == 200
     entries = act_res.json()["items"]
-    assert len(entries) >= 3
     paths = [e["path"] for e in entries]
     assert "/api/v1/onboarding/register" in paths
-    assert "/api/v1/auth/microsoft/verify" in paths
     assert "/api/v1/admin/auth/login" in paths
-    # Never record self-polling or leak secrets
     assert "/api/v1/admin/api-activity" not in paths
     assert "XecTecAdmin!2026" not in json.dumps(entries)
 
 
 @pytest.mark.asyncio
-async def test_outbox_after_commit_wakes_worker_and_relays_all_three_webhooks(
+async def test_outbox_after_commit_wakes_worker_on_admin_start_trial(
     client: AsyncClient, db_session
 ) -> None:
-    """Registering a Free workspace triggers after_commit wake hook and relays provision, user sync, and entitlement webhooks."""
-    import httpx
-
+    """Starting a Free Trial triggers after_commit wake hook and relays provision, user sync, and entitlement webhooks."""
     from xectec_cp.modules.workspace_bridge import service as bridge_service
 
     woke_count = 0
@@ -330,29 +330,42 @@ async def test_outbox_after_commit_wakes_worker_and_relays_all_three_webhooks(
 
     bridge_service.notify_outbox_ready = _spy_notify
     try:
-        ms_res = await client.post(
-            "/api/v1/auth/microsoft/verify",
-            json={
-                "email": "webhook.check@gmail.com",
-                "fullName": "Webhook Tester",
-                "msOid": "oid-webhook-tester",
-                "msTid": "9188040d-6c67-4c5b-b112-36a304b66dad",
-            },
-        )
-        assert ms_res.status_code == 200
-        token = ms_res.json()["accessToken"]
-
+        token = await _otp_token(client, "webhook.check@gmail.com", "Webhook Tester")
         reg = await client.post(
             "/api/v1/onboarding/register",
             headers={"Authorization": f"Bearer {token}"},
             json={
-                "orgType": "individual",
+                "accountType": "individual",
                 "countryCode": "TH",
                 "fullName": "Webhook Tester",
-                "planCode": "free",
+                "phone": "+66 80 999 8888",
+                "termsAccepted": True,
             },
         )
         assert reg.status_code == 201, reg.text
+        ws_id = reg.json()["workspace"]["id"]
+        # Queued registration should NOT trigger provisioning yet!
+        assert woke_count == 0
+
+        admin_login = await client.post(
+            "/api/v1/admin/auth/login",
+            json={"email": "ops@xectec.app", "password": "XecTecOps!2026"},
+        )
+        admin_headers = {"Authorization": f"Bearer {admin_login.json()['accessToken']}"}
+
+        start = await client.post(
+            f"/api/v1/admin/customers/{ws_id}/start-trial",
+            headers=admin_headers,
+            json={
+                "phoneVerified": True,
+                "planCode": "individual",
+                "billingCycle": "monthly",
+                "currencyCode": "THB",
+                "seatLimit": 1,
+                "trialDays": 14,
+            },
+        )
+        assert start.status_code == 200, start.text
         assert woke_count >= 1
     finally:
         bridge_service.notify_outbox_ready = original_notify
@@ -384,7 +397,4 @@ async def test_outbox_after_commit_wakes_worker_and_relays_all_three_webhooks(
     assert "workspace.provision" in event_types
     assert "user.synced" in event_types
     assert "entitlement.updated" in event_types
-    # Provision MUST be delivered before entitlement snapshot
     assert event_types.index("workspace.provision") < event_types.index("entitlement.updated")
-
-

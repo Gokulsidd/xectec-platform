@@ -16,11 +16,15 @@ export interface AdminUser {
 
 export interface AdminOverview {
   totalWorkspaces: number;
+  queuedRegistrations: number;
   activeWorkspaces: number;
   trialingWorkspaces: number;
+  trialExpiredWorkspaces: number;
   pendingPaymentWorkspaces: number;
   graceReadOnlyWorkspaces: number;
   suspendedWorkspaces: number;
+  rejectedWorkspaces: number;
+  pendingInvoices: number;
   pendingPayments: number;
   openInquiries: number;
   expiringIn14Days: number;
@@ -47,6 +51,19 @@ export interface WorkspaceSummary {
   orgType: string;
   countryCode: string;
   taxId?: string | null;
+  billingAddress?: string | null;
+  requestedPlanCode?: string | null;
+  contactPhone?: string | null;
+  phoneVerified?: boolean;
+  phoneVerifiedAt?: string | null;
+  termsAcceptedAt?: string | null;
+  trialDaysGranted?: number | null;
+  manualLaunchUrl?: string | null;
+  onboardingNotes?: string | null;
+  rejectedReason?: string | null;
+  ownerEmail?: string | null;
+  ownerName?: string | null;
+  ownerEmailVerified?: boolean;
   appNodeId?: string | null;
   appNodeCode?: string | null;
   launchUrl?: string | null;
@@ -123,21 +140,53 @@ export interface EntitlementOverride {
   createdAt: string;
 }
 
+export interface PaymentRecord {
+  id: string;
+  invoiceId: string;
+  method: string;
+  transactionRef?: string | null;
+  submittedMinor: number;
+  receivedMinor: number;
+  transferDate?: string | null;
+  payerNote?: string | null;
+  submittedByActor: string;
+  status: string;
+  verifiedByAdminId?: string | null;
+  verificationNote?: string | null;
+  verifiedAt?: string | null;
+  hasReceipt?: boolean;
+  receiptName?: string | null;
+  receiptMime?: string | null;
+  receiptSize?: number | null;
+  createdAt: string;
+}
+
 export interface InvoiceRecord {
   id: string;
   invoiceNumber: string;
+  invoiceDate?: string | null;
   invoiceType: string;
   planCode: string;
   billingCycle: string;
   seatCount: number;
   currencyCode: string;
+  subtotalMinor: number;
+  taxName: string;
+  taxRateBps: number;
+  taxMinor: number;
   totalMinor: number;
   amountPaidMinor: number;
   balanceMinor: number;
   status: string;
+  notes?: string | null;
+  hasAttachment?: boolean;
+  attachmentName?: string | null;
+  attachmentMime?: string | null;
+  attachmentSize?: number | null;
   dueAt: string;
   paidAt?: string | null;
   createdAt: string;
+  payments?: PaymentRecord[];
 }
 
 export interface WorkspaceMember {
@@ -145,6 +194,7 @@ export interface WorkspaceMember {
   userId: string;
   email: string;
   fullName: string;
+  phone?: string | null;
   isMsVerified: boolean;
   role: string;
   status: string;
@@ -173,6 +223,20 @@ export interface AdminWorkspaceDetail {
   }>;
 }
 
+export interface StartTrialResponse {
+  customer: AdminWorkspaceDetail;
+  appUrl: string;
+  emailSent: boolean;
+  emailError?: string | null;
+}
+
+export interface ResendAppUrlResponse {
+  appUrl: string;
+  toEmail: string;
+  emailSent: boolean;
+  emailError?: string | null;
+}
+
 export interface PaymentQueueItem {
   id: string;
   invoiceId: string;
@@ -186,16 +250,18 @@ export interface PaymentQueueItem {
   planCode: string;
   assignedAppNodeId?: string | null;
   method: string;
-  transactionRef: string;
+  transactionRef?: string | null;
   submittedMinor: number;
   receivedMinor: number;
-  transferDate: string;
+  transferDate?: string | null;
   payerNote?: string | null;
   submittedByActor: string;
   status: string;
   verifiedByAdminId?: string | null;
   verificationNote?: string | null;
   verifiedAt?: string | null;
+  hasReceipt?: boolean;
+  receiptName?: string | null;
   createdAt: string;
   statusReason?: string;
 }
@@ -203,25 +269,43 @@ export interface PaymentQueueItem {
 export interface AdminInvoiceQueueItem {
   id: string;
   invoiceNumber: string;
+  invoiceDate?: string | null;
   invoiceType: string;
   workspaceId: string;
   organizationName: string;
   workspaceStatus: string;
+  ownerEmail?: string | null;
+  contactPhone?: string | null;
   assignedAppNodeCode?: string | null;
   planCode: string;
   billingCycle: string;
   seatCount: number;
   currencyCode: string;
+  subtotalMinor: number;
+  taxName: string;
+  taxRateBps: number;
+  taxMinor: number;
   totalMinor: number;
   amountPaidMinor: number;
   balanceMinor: number;
   status: string;
   statusStage: string;
   statusReason: string;
+  notes?: string | null;
+  hasAttachment?: boolean;
+  attachmentName?: string | null;
+  attachmentMime?: string | null;
+  attachmentSize?: number | null;
   paymentsCount: number;
   pendingPaymentsCount: number;
+  latestPaymentId?: string | null;
+  latestPaymentMethod?: string | null;
   latestPaymentRef?: string | null;
+  latestPaymentDate?: string | null;
   latestPaymentStatus?: string | null;
+  latestPaymentNote?: string | null;
+  hasReceipt?: boolean;
+  receiptName?: string | null;
   dueAt: string;
   paidAt?: string | null;
   createdAt: string;
@@ -239,23 +323,6 @@ export interface ApiActivityItem {
   actorType: string;
   summary: string;
   detail?: string | null;
-}
-
-export interface SalesInquiry {
-  id: string;
-  fullName: string;
-  workEmail: string;
-  phone?: string | null;
-  organizationName: string;
-  countryCode: string;
-  planCode: string;
-  estimatedUsers: number;
-  billingCycle: string;
-  currencyCode: string;
-  notes?: string | null;
-  status: string;
-  convertedWorkspaceId?: string | null;
-  createdAt: string;
 }
 
 export interface AdminPlanSummary {
@@ -337,18 +404,75 @@ export const adminApi = {
 
   getOverview: () => adminFetch<AdminOverview>("/api/v1/admin/overview"),
 
-  // Workspaces & Subscription Control
-  listWorkspaces: (params: { search?: string; status?: string; plan?: string }) => {
+  // Customers & Plans (Full-page Onboarding + Subscription Control)
+  listCustomers: (params: { search?: string; status?: string; plan?: string }) => {
     const qs = new URLSearchParams();
     if (params.search) qs.set("search", params.search);
     if (params.status && params.status !== "all") qs.set("status", params.status);
     if (params.plan && params.plan !== "all") qs.set("plan", params.plan);
     const suffix = qs.toString() ? `?${qs}` : "";
-    return adminFetch<AdminWorkspaceListItem[]>(`/api/v1/admin/workspaces${suffix}`);
+    return adminFetch<AdminWorkspaceListItem[]>(`/api/v1/admin/customers${suffix}`);
   },
 
-  getWorkspaceDetail: (id: string) =>
-    adminFetch<AdminWorkspaceDetail>(`/api/v1/admin/workspaces/${encodeSegment(id)}`),
+  listWorkspaces: (params: { search?: string; status?: string; plan?: string }) =>
+    adminApi.listCustomers(params),
+
+  getCustomerDetail: (id: string) =>
+    adminFetch<AdminWorkspaceDetail>(`/api/v1/admin/customers/${encodeSegment(id)}`),
+
+  getWorkspaceDetail: (id: string) => adminApi.getCustomerDetail(id),
+
+  startCustomerTrial: (
+    id: string,
+    payload: {
+      phone?: string;
+      phoneVerified: boolean;
+      taxId?: string;
+      billingAddress?: string;
+      planCode: "individual" | "bronze" | "silver" | "gold";
+      billingCycle: "monthly" | "yearly";
+      currencyCode: "THB" | "INR" | "USD";
+      seatLimit: number;
+      trialDays: number;
+      appNodeId?: string;
+      manualLaunchUrl?: string;
+      onboardingNotes?: string;
+      sendAppUrlEmail?: boolean;
+    }
+  ) =>
+    adminFetch<StartTrialResponse>(
+      `/api/v1/admin/customers/${encodeSegment(id)}/start-trial`,
+      { method: "POST", body: payload }
+    ),
+
+  resendAppUrlEmail: (id: string) =>
+    adminFetch<ResendAppUrlResponse>(
+      `/api/v1/admin/customers/${encodeSegment(id)}/resend-app-url`,
+      { method: "POST" }
+    ),
+
+  rejectRegistration: (id: string, reason: string) =>
+    adminFetch<AdminWorkspaceDetail>(
+      `/api/v1/admin/customers/${encodeSegment(id)}/reject`,
+      { method: "POST", body: { reason } }
+    ),
+
+  updateCustomerProfile: (
+    id: string,
+    payload: {
+      organizationName?: string;
+      contactPhone?: string;
+      phoneVerified?: boolean;
+      taxId?: string;
+      billingAddress?: string;
+      manualLaunchUrl?: string;
+      onboardingNotes?: string;
+    }
+  ) =>
+    adminFetch<AdminWorkspaceDetail>(
+      `/api/v1/admin/customers/${encodeSegment(id)}/profile`,
+      { method: "PATCH", body: payload }
+    ),
 
   controlWorkspace: (
     id: string,
@@ -363,7 +487,7 @@ export const adminApi = {
     }
   ) =>
     adminFetch<AdminWorkspaceDetail>(
-      `/api/v1/admin/workspaces/${encodeSegment(id)}/control`,
+      `/api/v1/admin/customers/${encodeSegment(id)}/control`,
       { method: "PATCH", body: payload }
     ),
 
@@ -378,13 +502,13 @@ export const adminApi = {
     }
   ) =>
     adminFetch<EntitlementOverride>(
-      `/api/v1/admin/workspaces/${encodeSegment(workspaceId)}/overrides`,
+      `/api/v1/admin/customers/${encodeSegment(workspaceId)}/overrides`,
       { method: "POST", body: payload }
     ),
 
   revokeOverride: (workspaceId: string, overrideId: string) =>
     adminFetch<void>(
-      `/api/v1/admin/workspaces/${encodeSegment(workspaceId)}/overrides/${encodeSegment(overrideId)}`,
+      `/api/v1/admin/customers/${encodeSegment(workspaceId)}/overrides/${encodeSegment(overrideId)}`,
       { method: "DELETE" }
     ),
 
@@ -393,13 +517,13 @@ export const adminApi = {
     payload: { email: string; fullName: string; role: string }
   ) =>
     adminFetch<WorkspaceMember>(
-      `/api/v1/admin/workspaces/${encodeSegment(workspaceId)}/members`,
+      `/api/v1/admin/customers/${encodeSegment(workspaceId)}/members`,
       { method: "POST", body: payload }
     ),
 
   removeMember: (workspaceId: string, membershipId: string) =>
     adminFetch<void>(
-      `/api/v1/admin/workspaces/${encodeSegment(workspaceId)}/members/${encodeSegment(membershipId)}`,
+      `/api/v1/admin/customers/${encodeSegment(workspaceId)}/members/${encodeSegment(membershipId)}`,
       { method: "DELETE" }
     ),
 
@@ -412,45 +536,34 @@ export const adminApi = {
       expiredOverridesRecomputed: number;
     }>("/api/v1/admin/subscriptions/run-lifecycle-sweep", { method: "POST" }),
 
-  // Payments & Credit Notes (Reference-Based, No S3)
-  listPayments: (status?: string) => {
-    const qs = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
-    return adminFetch<PaymentQueueItem[]>(`/api/v1/admin/payments${qs}`);
-  },
-
+  // Manual Payments & Invoices (with File Attachments)
   listInvoices: (status?: string) => {
     const qs = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
     return adminFetch<AdminInvoiceQueueItem[]>(`/api/v1/admin/invoices${qs}`);
   },
 
-  recordPayment: (
-    invoiceRef: string,
-    payload: {
-      method: string;
-      transactionRef: string;
-      amountMinor: number;
-      transferDate: string;
-      payerNote?: string;
-    }
-  ) =>
-    adminFetch<PaymentQueueItem>(
-      `/api/v1/admin/invoices/${encodeSegment(invoiceRef)}/payments/record`,
-      { method: "POST", body: payload }
+  listPayments: (status?: string) => {
+    const qs = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
+    return adminFetch<PaymentQueueItem[]>(`/api/v1/admin/payments${qs}`);
+  },
+
+  createManualInvoice: (formData: FormData) =>
+    adminFetch<InvoiceRecord>("/api/v1/admin/invoices/manual", {
+      method: "POST",
+      body: formData,
+    }),
+
+  updateManualInvoicePayment: (invoiceId: string, formData: FormData) =>
+    adminFetch<InvoiceRecord>(
+      `/api/v1/admin/invoices/${encodeSegment(invoiceId)}/payment-status`,
+      { method: "PATCH", body: formData }
     ),
 
-  verifyPayment: (
-    paymentId: string,
-    payload: {
-      decision: "settled" | "short_paid" | "info_requested" | "rejected";
-      receivedMinor?: number;
-      appNodeId?: string;
-      note: string;
-    }
-  ) =>
-    adminFetch<PaymentQueueItem>(
-      `/api/v1/admin/payments/${encodeSegment(paymentId)}/verify`,
-      { method: "POST", body: payload }
-    ),
+  getInvoiceAttachmentUrl: (invoiceId: string, download = false) =>
+    `/api/cp/api/v1/admin/invoices/${encodeSegment(invoiceId)}/attachment${download ? "?download=true" : ""}`,
+
+  getPaymentReceiptUrl: (paymentId: string, download = false) =>
+    `/api/cp/api/v1/admin/payments/${encodeSegment(paymentId)}/receipt${download ? "?download=true" : ""}`,
 
   issueCreditNote: (
     invoiceRef: string,
@@ -458,36 +571,6 @@ export const adminApi = {
   ) =>
     adminFetch<{ creditNoteNumber: string }>(
       `/api/v1/admin/invoices/${encodeSegment(invoiceRef)}/credit-notes`,
-      { method: "POST", body: payload }
-    ),
-
-  // Gold Inquiries
-  listInquiries: (status?: string) => {
-    const qs = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
-    return adminFetch<SalesInquiry[]>(`/api/v1/admin/inquiries${qs}`);
-  },
-
-  updateInquiry: (id: string, payload: { status: string; notes?: string }) =>
-    adminFetch<SalesInquiry>(`/api/v1/admin/inquiries/${encodeSegment(id)}`, {
-      method: "PATCH",
-      body: payload,
-    }),
-
-  convertInquiry: (
-    id: string,
-    payload: {
-      planCode: string;
-      billingCycle: string;
-      currencyCode: string;
-      seatCount: number;
-      appNodeId?: string;
-      customSubtotalMinor?: number;
-      activateImmediately: boolean;
-      note?: string;
-    }
-  ) =>
-    adminFetch<{ workspace: WorkspaceSummary; invoice?: InvoiceRecord }>(
-      `/api/v1/admin/inquiries/${encodeSegment(id)}/convert`,
       { method: "POST", body: payload }
     ),
 

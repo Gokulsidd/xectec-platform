@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -10,6 +11,7 @@ os.environ["APP_ENV"] = "test"
 os.environ["AUTH_ECHO_DEV_OTP"] = "true"
 os.environ["AUTH_ALLOW_DEV_MS_SIMULATOR"] = "true"
 os.environ["COOKIE_SECURE"] = "false"
+os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="xectec_test_uploads_")
 
 # Ensure all models are registered
 import xectec_cp.modules.app_nodes.models  # noqa: F401

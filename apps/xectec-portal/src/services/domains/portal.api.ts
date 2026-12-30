@@ -52,6 +52,18 @@ export interface WorkspaceSummary {
   countryCode: string;
   taxId?: string | null;
   billingAddress?: string | null;
+  requestedPlanCode?: string | null;
+  contactPhone?: string | null;
+  phoneVerified?: boolean;
+  phoneVerifiedAt?: string | null;
+  termsAcceptedAt?: string | null;
+  trialDaysGranted?: number | null;
+  manualLaunchUrl?: string | null;
+  onboardingNotes?: string | null;
+  rejectedReason?: string | null;
+  ownerEmail?: string | null;
+  ownerName?: string | null;
+  ownerEmailVerified?: boolean;
   appNodeId?: string | null;
   appNodeCode?: string | null;
   launchUrl?: string | null;
@@ -95,22 +107,27 @@ export interface PaymentRecord {
   id: string;
   invoiceId: string;
   method: string;
-  transactionRef: string;
+  transactionRef?: string | null;
   submittedMinor: number;
   receivedMinor: number;
-  transferDate: string;
+  transferDate?: string | null;
   payerNote?: string | null;
   submittedByActor: string;
   status: string;
   verifiedByAdminId?: string | null;
   verificationNote?: string | null;
   verifiedAt?: string | null;
+  hasReceipt?: boolean;
+  receiptName?: string | null;
+  receiptMime?: string | null;
+  receiptSize?: number | null;
   createdAt: string;
 }
 
 export interface InvoiceRecord {
   id: string;
   invoiceNumber: string;
+  invoiceDate?: string | null;
   workspaceId: string;
   subscriptionId?: string | null;
   invoiceType: string;
@@ -127,6 +144,10 @@ export interface InvoiceRecord {
   balanceMinor: number;
   status: string;
   notes?: string | null;
+  hasAttachment?: boolean;
+  attachmentName?: string | null;
+  attachmentMime?: string | null;
+  attachmentSize?: number | null;
   dueAt: string;
   paidAt?: string | null;
   createdAt: string;
@@ -148,18 +169,13 @@ export interface UsageMetric {
 }
 
 export interface RegisterWorkspacePayload {
-  organizationName?: string;
-  orgType: "school" | "business" | "individual";
-  countryCode: string;
-  taxId?: string;
-  billingAddress?: string;
+  accountType: "individual" | "organization";
   fullName: string;
-  phone?: string;
-  planCode: "free" | "bronze" | "silver";
-  billingCycle: "monthly" | "yearly";
-  currencyCode: CurrencyCode;
-  seatCount: number;
-  activationChoice: "instant" | "trial" | "manual_invoice";
+  organizationName?: string;
+  phone: string;
+  countryCode: string;
+  termsAccepted: boolean;
+  requestedPlanCode?: "individual" | "bronze" | "silver" | "gold";
 }
 
 export interface RegisterWorkspaceResult {
@@ -228,7 +244,6 @@ export interface InviteInfo {
 }
 
 export const portalApi = {
-  // Public Catalog & Quote Preview
   getPublicCatalog: (currency: CurrencyCode) =>
     portalFetch<PlanCatalog>(
       `/api/v1/public/catalog?currency=${encodeURIComponent(currency)}`,
@@ -252,7 +267,7 @@ export const portalApi = {
     });
   },
 
-  // Customer Auth (Microsoft /common + Email OTP)
+  // Customer Auth (Email OTP Only)
   sendOtp: (email: string) =>
     portalFetch<SendOtpResult>("/api/v1/auth/otp/send", {
       method: "POST",
@@ -267,18 +282,6 @@ export const portalApi = {
       skipAuthRefresh: true,
     }),
 
-  verifyMicrosoft: (payload: {
-    email: string;
-    fullName: string;
-    msOid: string;
-    msTid: string;
-  }) =>
-    portalFetch<CustomerAuthResult>("/api/v1/auth/microsoft/verify", {
-      method: "POST",
-      body: payload,
-      skipAuthRefresh: true,
-    }),
-
   getMe: () => portalFetch<CustomerUser>("/api/v1/auth/me"),
 
   logout: () =>
@@ -287,7 +290,7 @@ export const portalApi = {
       skipAuthRefresh: true,
     }),
 
-  // Onboarding & Sales Inquiries
+  // Simplified Registration Queue Submission
   registerWorkspace: (payload: RegisterWorkspacePayload, idempotencyKey: string) =>
     portalFetch<RegisterWorkspaceResult>("/api/v1/onboarding/register", {
       method: "POST",
@@ -295,63 +298,21 @@ export const portalApi = {
       idempotencyKey,
     }),
 
-  createSalesInquiry: (payload: {
-    fullName: string;
-    workEmail: string;
-    phone?: string;
-    organizationName: string;
-    countryCode: string;
-    planCode: "bronze" | "silver" | "gold";
-    estimatedUsers: number;
-    billingCycle: "monthly" | "yearly";
-    currencyCode: CurrencyCode;
-    notes?: string;
-  }) =>
-    portalFetch<{ id: string; status: string }>("/api/v1/sales/inquiries", {
-      method: "POST",
-      body: payload,
-      skipAuthRefresh: true,
-    }),
-
-  // Customer Console (Overview, Billing Ref Submission, Upgrade, Team)
+  // Customer Console (Overview, Read-Only Invoices + Attachment Download, Team)
   getConsoleOverview: (workspaceId?: string) => {
     const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
     return portalFetch<ConsoleOverview>(`/api/v1/console/overview${qs}`);
   },
 
-  submitPaymentReference: (
-    invoiceRef: string,
-    payload: {
-      method: "bank_transfer" | "promptpay" | "corporate_po";
-      transactionRef: string;
-      amountMinor: number;
-      transferDate: string;
-      payerNote?: string;
-    },
-    workspaceId?: string
+  getInvoiceAttachmentUrl: (
+    invoiceId: string,
+    opts?: { download?: boolean; workspaceId?: string }
   ) => {
-    const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
-    return portalFetch<PaymentRecord>(
-      `/api/v1/console/invoices/${encodeSafeSegment(invoiceRef)}/payments${qs}`,
-      { method: "POST", body: payload }
-    );
-  },
-
-  requestUpgrade: (
-    payload: {
-      targetPlanCode: "bronze" | "silver" | "gold";
-      billingCycle: "monthly" | "yearly";
-      seatCount: number;
-      currencyCode?: CurrencyCode;
-      notes?: string;
-    },
-    workspaceId?: string
-  ) => {
-    const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
-    return portalFetch<InvoiceRecord>(`/api/v1/console/subscription/upgrade${qs}`, {
-      method: "POST",
-      body: payload,
-    });
+    const qs = new URLSearchParams();
+    if (opts?.download) qs.set("download", "true");
+    if (opts?.workspaceId) qs.set("workspaceId", opts.workspaceId);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return `/api/cp/api/v1/console/invoices/${encodeSafeSegment(invoiceId)}/attachment${suffix}`;
   },
 
   getMembers: (workspaceId?: string) => {
@@ -398,7 +359,7 @@ export const portalApi = {
     );
   },
 
-  // Public Tokenized Invites
+  // Public Tokenized Invites (Email OTP only)
   getInviteInfo: (rawToken: string) =>
     portalFetch<InviteInfo>(`/api/v1/invites/${encodeSafeSegment(rawToken)}`, {
       skipAuthRefresh: true,
@@ -406,7 +367,7 @@ export const portalApi = {
 
   acceptInvite: (
     rawToken: string,
-    payload: { code?: string; msOid?: string; msTid?: string; fullName?: string }
+    payload: { code: string; fullName?: string }
   ) =>
     portalFetch<CustomerAuthResult>(
       `/api/v1/invites/${encodeSafeSegment(rawToken)}/accept`,

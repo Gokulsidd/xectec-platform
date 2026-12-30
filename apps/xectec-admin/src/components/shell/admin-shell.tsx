@@ -7,9 +7,7 @@ import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   ArrowLeft,
-  Building2,
   CreditCard,
-  Inbox,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -18,6 +16,7 @@ import {
   Settings,
   ShieldAlert,
   Terminal,
+  Users,
 } from "lucide-react";
 import {
   Badge,
@@ -45,23 +44,22 @@ interface NavItem {
   href: string;
   label: string;
   icon: typeof Activity;
-  badgeKey?: "pendingPayments" | "openInquiries" | "failedOutboxEvents";
+  badgeKey?: "queuedRegistrations" | "pendingInvoices" | "failedOutboxEvents";
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Action Queue", icon: Activity },
-  { href: "/workspaces", label: "Workspaces & Plans", icon: Building2 },
   {
-    href: "/payments",
-    label: "Invoices & Payments",
-    icon: CreditCard,
-    badgeKey: "pendingPayments",
+    href: "/customers",
+    label: "Customers & Plans",
+    icon: Users,
+    badgeKey: "queuedRegistrations",
   },
   {
-    href: "/inquiries",
-    label: "Gold Inquiries",
-    icon: Inbox,
-    badgeKey: "openInquiries",
+    href: "/payments",
+    label: "Payments & Invoices",
+    icon: CreditCard,
+    badgeKey: "pendingInvoices",
   },
   {
     href: "/activity",
@@ -365,7 +363,7 @@ export function AdminShellGuard({ children }: { children: React.ReactNode }) {
           </DialogHeader>
           <Input
             autoFocus
-            placeholder="Type a section (Workspaces, Invoices, Inquiries, Activity, Settings)..."
+            placeholder="Type a section (Customers, Payments, Activity, Settings)..."
             value={cmdQuery}
             onChange={(e) => setCmdQuery(e.target.value)}
           />

@@ -60,13 +60,21 @@ class Settings(BaseSettings):
     ms_oidc_authority: str = "https://login.microsoftonline.com/common"
 
     auth_echo_dev_otp: bool = True
-    auth_allow_dev_ms_simulator: bool = True
+    auth_allow_dev_ms_simulator: bool = False
     cookie_secure: bool = False
-    enforce_maker_checker: bool = True
+    enforce_maker_checker: bool = False
 
     smtp_host: str = "localhost"
     smtp_port: int = 1025
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = False
+    smtp_use_ssl: bool = False
+    smtp_timeout_seconds: float = 10.0
     smtp_from: str = "no-reply@xectec.app"
+
+    upload_dir: str = "./uploads"
+    max_upload_bytes: int = 10 * 1024 * 1024
 
     @model_validator(mode="after")
     def _enforce_production_guardrails(self) -> "Settings":

@@ -1,5 +1,5 @@
-import { InquiriesPageView } from "@/features/inquiries/inquiries-page";
+import { redirect } from "next/navigation";
 
-export default function AdminInquiriesPage() {
-  return <InquiriesPageView />;
+export default function InquiriesRedirectPage() {
+  redirect("/customers");
 }

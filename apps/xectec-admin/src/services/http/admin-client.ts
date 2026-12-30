@@ -23,13 +23,16 @@ export async function adminFetch<T>(
   const url = `${BASE}${cleanPath}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25_000);
+  const timer = setTimeout(() => controller.abort(), 30_000);
 
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const headers: Record<string, string> = {
     Accept: "application/json",
     "X-Requested-With": "XMLHttpRequest",
   };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (body !== undefined && !isFormData) {
+    headers["Content-Type"] = "application/json";
+  }
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
 
   let res: Response;
@@ -37,7 +40,12 @@ export async function adminFetch<T>(
     res = await fetch(url, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body:
+        body === undefined
+          ? undefined
+          : isFormData
+            ? (body as FormData)
+            : JSON.stringify(body),
       credentials: "include",
       cache: "no-store",
       signal: controller.signal,

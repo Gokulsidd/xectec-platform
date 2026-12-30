@@ -25,6 +25,10 @@ async def test_health_and_request_id_header(client: AsyncClient):
     assert body["service"] == "xectec-control-plane"
     assert "X-Request-ID" in res.headers
 
+    alias = await client.get("/api/v1/health")
+    assert alias.status_code == 200
+    assert alias.json()["status"] == "ok"
+
 
 @pytest.mark.asyncio
 async def test_public_catalog_multi_currency_and_quote_preview(client: AsyncClient):
@@ -34,7 +38,9 @@ async def test_public_catalog_multi_currency_and_quote_preview(client: AsyncClie
     data_thb = res_thb.json()
     assert data_thb["currency"]["code"] == "THB"
     assert data_thb["tax"]["rateBps"] == 700
-    assert [p["id"] for p in data_thb["plans"]] == ["free", "bronze", "silver", "gold"]
+    assert [p["id"] for p in data_thb["plans"]] == ["individual", "bronze", "silver", "gold"]
+    assert all(p["trialDays"] > 0 for p in data_thb["plans"])
+    assert all(p["cta"]["action"] == "signup" for p in data_thb["plans"])
     silver_thb = next(p for p in data_thb["plans"] if p["id"] == "silver")
     assert silver_thb["priceDisplay"]["yearly"] == 590
     assert silver_thb["features"]["ai_classification"] is True

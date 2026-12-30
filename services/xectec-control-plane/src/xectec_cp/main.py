@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from xectec_cp.core.config import get_settings
@@ -81,7 +81,9 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
 
     @app.get("/health", tags=["health"])
-    async def health() -> dict[str, str]:
+    @app.get("/api/v1/health", tags=["health"])
+    async def health(response: Response) -> dict[str, str]:
+        response.headers["Cache-Control"] = "no-store"
         return {
             "status": "ok",
             "service": settings.app_name,

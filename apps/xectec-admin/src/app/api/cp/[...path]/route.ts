@@ -14,7 +14,10 @@ const FORWARD_HEADERS = [
 ];
 
 function getControlPlaneOrigin(): string {
-  const raw = process.env.CONTROL_PLANE_INTERNAL_URL || "http://localhost:8000";
+  const raw =
+    process.env.CONTROL_PLANE_INTERNAL_URL ||
+    process.env.CONTROL_PLANE_API_URL ||
+    "http://localhost:8000";
   const parsed = new URL(raw);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("Invalid CONTROL_PLANE_INTERNAL_URL");
@@ -67,8 +70,15 @@ async function handleProxy(
     });
 
     const responseHeaders = new Headers();
-    const contentType = upstream.headers.get("content-type");
-    if (contentType) responseHeaders.set("content-type", contentType);
+    for (const h of [
+      "content-type",
+      "content-disposition",
+      "content-length",
+      "x-content-type-options",
+    ]) {
+      const val = upstream.headers.get(h);
+      if (val) responseHeaders.set(h, val);
+    }
     responseHeaders.set("cache-control", "no-store, no-cache, must-revalidate");
 
     const setCookies =

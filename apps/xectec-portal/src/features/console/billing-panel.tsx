@@ -1,17 +1,20 @@
 "use client";
 
 import * as React from "react";
-import { Building2, CreditCard, ReceiptText } from "lucide-react";
+import { Download, Eye, FileText, Info, ReceiptText } from "lucide-react";
 import {
-  Badge,
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   CopyChip,
   DataTableFrame,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   StatusBadge,
   Table,
   TableBody,
@@ -21,101 +24,47 @@ import {
   TableRow,
 } from "@xectec/ui";
 import { formatMinorCurrency, formatShortDate } from "@/lib/money-helpers";
-import type { InvoiceRecord } from "@/services/domains/portal.api";
-import { PaymentReferenceDialog } from "./payment-reference-dialog";
+import { portalApi, type InvoiceRecord } from "@/services/domains/portal.api";
 
 interface BillingPanelProps {
   workspaceId: string;
   invoices: InvoiceRecord[];
-  paymentInstructions?: Record<string, string | number> | null;
-  canManageBilling: boolean;
-  preselectedInvoice?: InvoiceRecord | null;
-  onClearPreselected?: () => void;
 }
 
-export function BillingPanel({
-  workspaceId,
-  invoices,
-  paymentInstructions,
-  canManageBilling,
-  preselectedInvoice = null,
-  onClearPreselected,
-}: BillingPanelProps) {
-  const [selectedInvoice, setSelectedInvoice] = React.useState<InvoiceRecord | null>(
-    preselectedInvoice
+export function BillingPanel({ workspaceId, invoices }: BillingPanelProps) {
+  const [previewInvoice, setPreviewInvoice] = React.useState<InvoiceRecord | null>(
+    null
   );
 
-  React.useEffect(() => {
-    if (preselectedInvoice) {
-      setSelectedInvoice(preselectedInvoice);
-    }
-  }, [preselectedInvoice]);
-
-  const handleClose = (open: boolean) => {
-    if (!open) {
-      setSelectedInvoice(null);
-      onClearPreselected?.();
-    }
-  };
+  const previewUrl = previewInvoice
+    ? portalApi.getInvoiceAttachmentUrl(previewInvoice.id, {
+        download: false,
+        workspaceId,
+      })
+    : null;
+  const downloadUrl = previewInvoice
+    ? portalApi.getInvoiceAttachmentUrl(previewInvoice.id, {
+        download: true,
+        workspaceId,
+      })
+    : null;
 
   return (
     <div className="space-y-5">
-      {/* Bank / PromptPay Transfer Instructions Strip */}
-      {paymentInstructions && (
-        <Card accentStrip>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-[var(--xt-brand)]" />
-              Bank Transfer / PromptPay Instructions
-            </CardTitle>
-            <CardDescription>
-              Reference your <strong className="font-mono">INV-...</strong> number when transferring and submit your transfer reference ID below — no receipt upload needed.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-              {paymentInstructions.bankName && (
-                <div className="xt-surface-muted p-3">
-                  <dt className="xt-label-micro">Bank</dt>
-                  <dd className="mt-1 font-semibold text-[var(--xt-ink)]">
-                    {String(paymentInstructions.bankName)}
-                  </dd>
-                </div>
-              )}
-              {paymentInstructions.accountName && (
-                <div className="xt-surface-muted p-3">
-                  <dt className="xt-label-micro">Account Name</dt>
-                  <dd className="mt-1 font-semibold text-[var(--xt-ink)]">
-                    {String(paymentInstructions.accountName)}
-                  </dd>
-                </div>
-              )}
-              {paymentInstructions.accountNumber && (
-                <div className="xt-surface-muted p-3">
-                  <dt className="xt-label-micro">Account Number</dt>
-                  <dd className="mt-1">
-                    <CopyChip value={String(paymentInstructions.accountNumber)} />
-                  </dd>
-                </div>
-              )}
-              {paymentInstructions.promptPayId && (
-                <div className="xt-surface-muted p-3">
-                  <dt className="xt-label-micro">PromptPay / Tax ID</dt>
-                  <dd className="mt-1">
-                    <CopyChip value={String(paymentInstructions.promptPayId)} />
-                  </dd>
-                </div>
-              )}
-            </dl>
-          </CardContent>
-        </Card>
-      )}
+      <Alert variant="info">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+        <div>
+          <AlertTitle>Read-Only Invoice Records</AlertTitle>
+          <AlertDescription>
+            Invoices are issued and confirmed directly by our billing team via email. You can view and download your attached invoices and track payment status here.
+          </AlertDescription>
+        </div>
+      </Alert>
 
-      {/* Invoices & Submitted Payment References Table */}
       <DataTableFrame
         isEmpty={invoices.length === 0}
-        emptyTitle="No invoices issued yet"
-        emptyDescription="Free and active trial workspaces do not incur charges until you upgrade to a paid plan."
+        emptyTitle="No invoices recorded yet"
+        emptyDescription="Your workspace starts on a free trial. Once our billing team issues and logs your invoice, it will appear here for viewing and download."
       >
         <Table>
           <TableHeader>
@@ -124,21 +73,28 @@ export function BillingPanel({
               <TableHead>Plan &amp; Seats</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Total</TableHead>
-              <TableHead>Balance</TableHead>
+              <TableHead>Paid</TableHead>
               <TableHead>Due Date</TableHead>
-              <TableHead className="text-right">Action</TableHead>
+              <TableHead className="text-right">Invoice Document</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {invoices.map((inv) => {
-              const isOpen = inv.status === "open" || inv.status === "partially_paid";
+              const dlHref = portalApi.getInvoiceAttachmentUrl(inv.id, {
+                download: true,
+                workspaceId,
+              });
               return (
                 <React.Fragment key={inv.id}>
                   <TableRow>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
                         <CopyChip value={inv.invoiceNumber} />
-                        <Badge variant="neutral">{inv.invoiceType}</Badge>
+                        {inv.invoiceDate && (
+                          <span className="font-mono text-[11px] text-[var(--xt-ink-muted)]">
+                            Issued {inv.invoiceDate}
+                          </span>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -146,7 +102,8 @@ export function BillingPanel({
                         {inv.planCode} ({inv.billingCycle})
                       </div>
                       <div className="font-mono text-xs text-[var(--xt-ink-muted)] tabular-nums">
-                        {inv.seatCount} seats · {inv.taxName} {(inv.taxRateBps / 100).toFixed(0)}%
+                        {inv.seatCount} seats · {inv.taxName}{" "}
+                        {(inv.taxRateBps / 100).toFixed(0)}%
                       </div>
                     </TableCell>
                     <TableCell>
@@ -156,23 +113,32 @@ export function BillingPanel({
                       {formatMinorCurrency(inv.totalMinor, inv.currencyCode)}
                     </TableCell>
                     <TableCell className="font-mono tabular-nums text-[var(--xt-ink-secondary)]">
-                      {formatMinorCurrency(inv.balanceMinor, inv.currencyCode)}
+                      {formatMinorCurrency(inv.amountPaidMinor, inv.currencyCode)}
                     </TableCell>
                     <TableCell className="font-mono text-xs tabular-nums text-[var(--xt-ink-secondary)]">
                       {formatShortDate(inv.dueAt)}
                     </TableCell>
                     <TableCell className="text-right">
-                      {isOpen && canManageBilling ? (
-                        <Button
-                          size="sm"
-                          onClick={() => setSelectedInvoice(inv)}
-                        >
-                          <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                          Submit Payment Ref
-                        </Button>
+                      {inv.hasAttachment ? (
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setPreviewInvoice(inv)}
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            View
+                          </Button>
+                          <Button asChild size="sm" variant="ghost">
+                            <a href={dlHref} download={inv.attachmentName || undefined}>
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              Download
+                            </a>
+                          </Button>
+                        </div>
                       ) : (
                         <span className="text-xs text-[var(--xt-ink-muted)]">
-                          {inv.paidAt ? `Paid ${formatShortDate(inv.paidAt)}` : "—"}
+                          {inv.paidAt ? `Paid ${formatShortDate(inv.paidAt)}` : "No file attached"}
                         </span>
                       )}
                     </TableCell>
@@ -184,7 +150,7 @@ export function BillingPanel({
                         <div className="space-y-1.5">
                           <div className="xt-label-micro flex items-center gap-1.5">
                             <ReceiptText className="h-3 w-3 text-[var(--xt-brand)]" />
-                            Submitted Payment References ({inv.payments.length})
+                            Payment Status History ({inv.payments.length})
                           </div>
                           <div className="divide-y divide-[var(--xt-border)] rounded-md border border-[var(--xt-border)] bg-white">
                             {inv.payments.map((p) => (
@@ -193,25 +159,27 @@ export function BillingPanel({
                                 className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
                               >
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <CopyChip value={p.transactionRef} />
-                                  <span className="capitalize text-[var(--xt-ink-secondary)]">
+                                  <span className="capitalize font-medium text-[var(--xt-ink)]">
                                     {p.method.replace(/_/g, " ")}
                                   </span>
+                                  {p.transactionRef && (
+                                    <CopyChip value={p.transactionRef} />
+                                  )}
                                   <span className="font-mono text-[var(--xt-ink)] tabular-nums">
-                                    {formatMinorCurrency(p.submittedMinor, inv.currencyCode)}
+                                    {formatMinorCurrency(
+                                      p.receivedMinor > 0
+                                        ? p.receivedMinor
+                                        : p.submittedMinor,
+                                      inv.currencyCode
+                                    )}
                                   </span>
-                                  <span className="font-mono text-[var(--xt-ink-muted)]">
-                                    {p.transferDate}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  {p.verificationNote && (
-                                    <span className="max-w-xs truncate text-[var(--xt-ink-muted)]">
-                                      “{p.verificationNote}”
+                                  {p.transferDate && (
+                                    <span className="font-mono text-[var(--xt-ink-muted)]">
+                                      {p.transferDate}
                                     </span>
                                   )}
-                                  <StatusBadge status={p.status} />
                                 </div>
+                                <StatusBadge status={p.status} />
                               </div>
                             ))}
                           </div>
@@ -226,12 +194,66 @@ export function BillingPanel({
         </Table>
       </DataTableFrame>
 
-      <PaymentReferenceDialog
-        invoice={selectedInvoice}
-        workspaceId={workspaceId}
-        open={Boolean(selectedInvoice)}
-        onOpenChange={handleClose}
-      />
+      {/* Inline Invoice Image / PDF Preview Dialog */}
+      <Dialog
+        open={Boolean(previewInvoice)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewInvoice(null);
+        }}
+      >
+        <DialogContent className="max-w-3xl rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-[var(--xt-brand)]" />
+              Invoice {previewInvoice?.invoiceNumber}
+            </DialogTitle>
+            <DialogDescription>
+              {previewInvoice?.attachmentName} ·{" "}
+              {previewInvoice &&
+                formatMinorCurrency(
+                  previewInvoice.totalMinor,
+                  previewInvoice.currencyCode
+                )}
+            </DialogDescription>
+          </DialogHeader>
+
+          {previewInvoice && previewUrl && (
+            <div className="flex max-h-[70vh] items-center justify-center overflow-auto rounded-xl border border-[var(--xt-border)] bg-[var(--xt-surface-subtle)] p-2">
+              {previewInvoice.attachmentMime === "application/pdf" ? (
+                <iframe
+                  src={previewUrl}
+                  title={`Invoice ${previewInvoice.invoiceNumber}`}
+                  className="h-[65vh] w-full rounded-lg border-0 bg-white"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewUrl}
+                  alt={`Invoice ${previewInvoice.invoiceNumber}`}
+                  className="max-h-[65vh] w-auto rounded-lg object-contain"
+                />
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setPreviewInvoice(null)}>
+              Close
+            </Button>
+            {downloadUrl && (
+              <Button asChild>
+                <a
+                  href={downloadUrl}
+                  download={previewInvoice?.attachmentName || undefined}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download Invoice
+                </a>
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

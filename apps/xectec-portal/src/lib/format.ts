@@ -11,15 +11,17 @@ export function buildLoginUrl(): string {
 }
 
 export function buildPlanActionUrl(
-  action: "signup" | "sales",
+  _action: "signup" | "sales",
   planId: PlanId,
   billing: BillingCycle,
   seats?: number,
   currency?: CurrencyCode
 ): string {
-  const route = action === "sales" ? "/contact-sales" : "/signup";
+  const normalizedPlan = planId === "free" ? "individual" : planId;
+  const track = normalizedPlan === "individual" ? "individual" : "organization";
   const params = new URLSearchParams({
-    plan: planId,
+    plan: normalizedPlan,
+    track,
     billing,
   });
   if (seats && seats > 0) {
@@ -28,5 +30,5 @@ export function buildPlanActionUrl(
   if (currency) {
     params.set("currency", currency);
   }
-  return `${route}?${params.toString()}`;
+  return `/signup?${params.toString()}`;
 }

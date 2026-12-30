@@ -16,12 +16,17 @@ x-control-plane-env: &cp-env
   AUTH_ECHO_DEV_OTP: "false"
   AUTH_ALLOW_DEV_MS_SIMULATOR: "false"
   COOKIE_SECURE: "true"
-  ENFORCE_MAKER_CHECKER: "true"
+  ENFORCE_MAKER_CHECKER: "false"
   MS_OIDC_CLIENT_ID: ${MS_OIDC_CLIENT_ID:-}
   MS_OIDC_AUTHORITY: ${MS_OIDC_AUTHORITY:-https://login.microsoftonline.com/common}
   SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
   SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+  SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
   SMTP_FROM: ${SMTP_FROM:-no-reply@xectec.app}
+  UPLOAD_DIR: /app/uploads
 
 services:
   postgres:
@@ -80,6 +85,8 @@ services:
     restart: unless-stopped
     environment:
       <<: *cp-env
+    volumes:
+      - xectec_prod_uploads:/app/uploads
     depends_on:
       control-plane-migrate:
         condition: service_completed_successfully
@@ -114,6 +121,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
+      CONTROL_PLANE_INTERNAL_URL: http://control-plane-api:8000
       CONTROL_PLANE_API_URL: http://control-plane-api:8000
     depends_on:
       control-plane-api:
@@ -132,6 +140,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3001"
+      CONTROL_PLANE_INTERNAL_URL: http://control-plane-api:8000
       CONTROL_PLANE_API_URL: http://control-plane-api:8000
     depends_on:
       control-plane-api:
@@ -200,6 +209,7 @@ services:
 volumes:
   xectec_prod_pgdata:
   xectec_prod_redis:
+  xectec_prod_uploads:
 
 networks:
   internal:

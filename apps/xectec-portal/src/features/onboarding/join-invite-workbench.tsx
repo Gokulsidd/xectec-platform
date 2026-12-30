@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, ArrowRight, Mail, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Mail, RefreshCw, Users } from "lucide-react";
 import {
   Alert,
   AlertDescription,
@@ -20,10 +20,6 @@ import {
   Input,
   Skeleton,
   StatusBadge,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
   toast,
 } from "@xectec/ui";
 import { OtpInputBoxes } from "@/components/shared/otp-input-boxes";
@@ -41,7 +37,6 @@ export function JoinInviteWorkbench() {
 
   const rawToken = (searchParams.get("token") ?? "").trim();
 
-  const [mode, setMode] = React.useState<"microsoft" | "otp">("microsoft");
   const [fullName, setFullName] = React.useState("");
   const [otpSent, setOtpSent] = React.useState(false);
   const [otpCode, setOtpCode] = React.useState("");
@@ -74,7 +69,7 @@ export function JoinInviteWorkbench() {
   });
 
   const acceptMutation = useMutation({
-    mutationFn: (payload: { code?: string; msOid?: string; msTid?: string; fullName?: string }) =>
+    mutationFn: (payload: { code: string; fullName?: string }) =>
       portalApi.acceptInvite(rawToken, payload),
     onSuccess: (res) => {
       setAuthenticated(res.user);
@@ -108,6 +103,7 @@ export function JoinInviteWorkbench() {
             </Button>
           )}
         </div>
+
         {!rawToken ? (
           <Card accentStrip>
             <CardContent className="space-y-4 py-8 text-center">
@@ -191,124 +187,68 @@ export function JoinInviteWorkbench() {
                     />
                   </FormField>
 
-                  <Tabs
-                    value={mode}
-                    onValueChange={(v) => setMode(v as "microsoft" | "otp")}
-                  >
-                    <TabsList className="grid w-full grid-cols-2">
-                      <TabsTrigger value="microsoft">
-                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        Accept with Microsoft
-                      </TabsTrigger>
-                      <TabsTrigger value="otp">
-                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                        Accept with Email Code
-                      </TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent value="microsoft" className="space-y-3">
-                      <p className="text-xs text-[var(--xt-ink-secondary)]">
-                        Verify with your Microsoft account matching{" "}
-                        <span className="font-mono font-semibold text-[var(--xt-ink)]">
-                          {inviteQuery.data.email}
-                        </span>{" "}
-                        to immediately unlock your regional App Workspace.
-                      </p>
-                      <Button
-                        className="w-full"
-                        disabled={acceptMutation.isPending}
-                        onClick={() => {
-                          const em = inviteQuery.data.email.toLowerCase();
-                          acceptMutation.mutate({
-                            msOid: `ms-oid-${em}`,
-                            msTid:
-                              em.endsWith("@gmail.com") || em.endsWith("@hotmail.com")
-                                ? "9188040d-6c67-4c5b-b112-36a304b66dad"
-                                : `ms-tid-${em.split("@")[1] ?? "org"}`,
-                            fullName: fullName.trim() || undefined,
-                          });
-                        }}
-                      >
-                        {acceptMutation.isPending
-                          ? "Joining workspace..."
-                          : "Verify Microsoft & Join Workspace"}
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                    </TabsContent>
-
-                    <TabsContent value="otp" className="space-y-4">
-                      {!otpSent ? (
-                        <Button
-                          className="w-full"
+                  {!otpSent ? (
+                    <Button
+                      className="w-full"
+                      disabled={sendOtpMutation.isPending}
+                      onClick={() => sendOtpMutation.mutate()}
+                    >
+                      <Mail className="h-4 w-4" aria-hidden="true" />
+                      {sendOtpMutation.isPending
+                        ? "Sending verification code..."
+                        : `Send 6-digit OTP to ${inviteQuery.data.email}`}
+                    </Button>
+                  ) : (
+                    <div className="space-y-3 rounded-xl border border-[var(--xt-border)] bg-[var(--xt-surface-subtle)] p-4">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-[var(--xt-ink)]">
+                          Enter 6-digit email OTP
+                        </span>
+                        <button
+                          type="button"
                           disabled={sendOtpMutation.isPending}
                           onClick={() => sendOtpMutation.mutate()}
+                          className="font-semibold text-[var(--xt-brand)] hover:underline"
                         >
-                          {sendOtpMutation.isPending
-                            ? "Sending code..."
-                            : `Send 6-digit code to ${inviteQuery.data.email}`}
-                        </Button>
-                      ) : (
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between text-xs">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOtpSent(false);
-                                setOtpCode("");
-                                setDevOtpHint(null);
-                              }}
-                              className="inline-flex items-center gap-1 font-medium text-[var(--xt-ink-secondary)] hover:text-[var(--xt-ink)]"
-                            >
-                              <ArrowLeft className="h-3 w-3" aria-hidden="true" />
-                              Back
-                            </button>
-                            <button
-                              type="button"
-                              disabled={sendOtpMutation.isPending}
-                              onClick={() => sendOtpMutation.mutate()}
-                              className="font-semibold text-[var(--xt-brand)] hover:underline"
-                            >
-                              Resend code
-                            </button>
-                          </div>
-                          <OtpInputBoxes
-                            value={otpCode}
-                            onChange={setOtpCode}
-                            disabled={acceptMutation.isPending}
-                          />
-                          {devOtpHint && (
-                            <div className="flex items-center justify-between rounded border border-[var(--xt-brand-border)] bg-[var(--xt-brand-soft)] px-3 py-1.5 text-xs text-[var(--xt-brand-deep)]">
-                              <span>
-                                Dev OTP: <strong className="font-mono">{devOtpHint}</strong>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setOtpCode(devOtpHint)}
-                                className="font-semibold underline"
-                              >
-                                Fill
-                              </button>
-                            </div>
-                          )}
-                          <Button
-                            className="w-full"
-                            disabled={acceptMutation.isPending || otpCode.length !== 6}
-                            onClick={() =>
-                              acceptMutation.mutate({
-                                code: otpCode,
-                                fullName: fullName.trim() || undefined,
-                              })
-                            }
+                          Resend code
+                        </button>
+                      </div>
+                      <OtpInputBoxes
+                        value={otpCode}
+                        onChange={setOtpCode}
+                        disabled={acceptMutation.isPending}
+                      />
+                      {devOtpHint && (
+                        <div className="flex items-center justify-between rounded-md border border-[var(--xt-brand-border)] bg-[var(--xt-brand-soft)] px-3 py-1.5 text-xs text-[var(--xt-brand-deep)]">
+                          <span>
+                            Dev OTP: <strong className="font-mono">{devOtpHint}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setOtpCode(devOtpHint)}
+                            className="font-semibold underline"
                           >
-                            {acceptMutation.isPending
-                              ? "Accepting invitation..."
-                              : "Verify Code & Join"}
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                          </Button>
+                            Fill
+                          </button>
                         </div>
                       )}
-                    </TabsContent>
-                  </Tabs>
+                      <Button
+                        className="w-full"
+                        disabled={acceptMutation.isPending || otpCode.length !== 6}
+                        onClick={() =>
+                          acceptMutation.mutate({
+                            code: otpCode,
+                            fullName: fullName.trim() || undefined,
+                          })
+                        }
+                      >
+                        {acceptMutation.isPending
+                          ? "Accepting invitation..."
+                          : "Verify OTP & Join Workspace"}
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  )}
                 </>
               )}
             </CardContent>

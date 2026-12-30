@@ -1,5 +1,5 @@
-import { WorkspacesPageView } from "@/features/workspaces/workspaces-page";
+import { redirect } from "next/navigation";
 
-export default function AdminWorkspacesPage() {
-  return <WorkspacesPageView />;
+export default function WorkspacesRedirectPage() {
+  redirect("/customers");
 }

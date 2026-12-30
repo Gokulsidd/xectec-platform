@@ -105,6 +105,7 @@ async def enqueue_initial_workspace_sync(
     node: AppNode,
 ) -> None:
     """Enqueue idempotent workspace provisioning and active member sync events."""
+    effective_launch_url = workspace.manual_launch_url or node.launch_url
     enqueue_outbox_event(
         db,
         workspace_id=workspace.id,
@@ -119,7 +120,7 @@ async def enqueue_initial_workspace_sync(
             "status": workspace.status,
             "seatLimit": workspace.seat_limit,
             "storageQuotaBytes": workspace.storage_quota_bytes,
-            "launchUrl": node.launch_url,
+            "launchUrl": effective_launch_url,
         },
     )
 
@@ -197,10 +198,18 @@ async def activate_subscription_on_invoice_paid(
     was_unassigned = ws.app_node_id is None
     period_days = 365 if invoice.billing_cycle == "yearly" else 30
 
-    # Stack renewal period cleanly if still within an active future period_end_at
+    # Preserve remaining trial days if customer pays during an active free trial;
+    # otherwise stack renewals onto existing period_end_at or start immediately on payment date.
     base_start = now
+    existing_trial_end = ensure_utc(sub.trial_ends_at)
     existing_end = ensure_utc(sub.period_end_at)
     if (
+        prev_status == SubscriptionStatus.TRIALING.value
+        and existing_trial_end is not None
+        and existing_trial_end > now
+    ):
+        base_start = existing_trial_end
+    elif (
         invoice.invoice_type == "renewal"
         and existing_end is not None
         and existing_end > now
@@ -210,15 +219,16 @@ async def activate_subscription_on_invoice_paid(
     sub.plan_id = plan.id
     sub.plan_version_id = plan_ver.id
     sub.billing_cycle = invoice.billing_cycle
-    sub.seat_count = max(sub.seat_count, invoice.seat_count)
+    sub.seat_count = max(1, invoice.seat_count)
     sub.currency_code = invoice.currency_code
+    sub.payment_mode = "manual_invoice"
     sub.status = SubscriptionStatus.ACTIVE.value
     sub.trial_ends_at = None
     sub.grace_ends_at = None
-    sub.period_start_at = sub.period_start_at or now
+    sub.period_start_at = base_start
     sub.period_end_at = base_start + timedelta(days=period_days)
     if plan_ver.min_term_months > 0 and sub.contract_end_at is None:
-        sub.contract_end_at = now + timedelta(days=plan_ver.min_term_months * 30)
+        sub.contract_end_at = base_start + timedelta(days=plan_ver.min_term_months * 30)
     sub.version += 1
 
     ws.status = WorkspaceStatus.ACTIVE.value
@@ -249,15 +259,22 @@ async def activate_subscription_on_invoice_paid(
                 "planCode": plan.code,
                 "seatCount": sub.seat_count,
                 "appNodeCode": node.code,
+                "periodStartAt": sub.period_start_at.isoformat(),
+                "periodEndAt": sub.period_end_at.isoformat(),
             },
         )
     )
 
-    if was_unassigned or prev_status == SubscriptionStatus.PENDING_PAYMENT.value:
+    if was_unassigned or prev_status in {
+        SubscriptionStatus.PENDING_PAYMENT.value,
+        SubscriptionStatus.QUEUED_REGISTRATION.value,
+    }:
         await enqueue_initial_workspace_sync(
             db, workspace=ws, organization=org, node=node
         )
     elif prev_status in {
+        SubscriptionStatus.TRIALING.value,
+        SubscriptionStatus.TRIAL_EXPIRED.value,
         SubscriptionStatus.GRACE_READ_ONLY.value,
         SubscriptionStatus.SUSPENDED.value,
     }:
@@ -318,11 +335,11 @@ async def run_subscription_lifecycle_sweep(db: AsyncSession) -> dict[str, Any]:
             and trial_end is not None
             and trial_end <= now
         ):
+            # Flag Trial Expired in Admin for manual follow-up (NO auto-lockout)
             prev = sub.status
-            sub.status = SubscriptionStatus.GRACE_READ_ONLY.value
-            sub.grace_ends_at = now + timedelta(days=settings.read_only_grace_days)
+            sub.status = SubscriptionStatus.TRIAL_EXPIRED.value
             sub.version += 1
-            ws.status = WorkspaceStatus.GRACE_READ_ONLY.value
+            ws.status = WorkspaceStatus.TRIAL_EXPIRED.value
             ws.version += 1
             db.add(
                 SubscriptionEvent(
@@ -333,23 +350,12 @@ async def run_subscription_lifecycle_sweep(db: AsyncSession) -> dict[str, Any]:
                     to_status=sub.status,
                     actor_type="system",
                     actor_id="lifecycle-cron",
-                    reason="Trial period ended; workspace moved to grace read-only mode.",
+                    reason="Free trial ended; flagged as Trial Expired for manual admin follow-up (no auto-lockout).",
                 )
             )
-            if ws.app_node_id:
-                enqueue_outbox_event(
-                    db,
-                    workspace_id=ws.id,
-                    app_node_id=ws.app_node_id,
-                    event_type="workspace.lifecycle_changed",
-                    payload={
-                        "workspaceId": ws.id,
-                        "status": WorkspaceStatus.GRACE_READ_ONLY.value,
-                        "readOnlyMode": True,
-                        "reason": "Trial ended",
-                    },
-                )
-            await recompute_and_sign_entitlements(db, workspace_id=ws.id, enqueue_push=True)
+            await recompute_and_sign_entitlements(
+                db, workspace_id=ws.id, enqueue_push=bool(ws.app_node_id)
+            )
             trials_to_grace += 1
 
         elif (

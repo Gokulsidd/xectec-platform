@@ -6,8 +6,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from xectec_cp.core.config import get_settings
 from xectec_cp.core.db import ensure_utc, utcnow
 from xectec_cp.core.errors import ProblemDetailError
+from xectec_cp.core.mailer import send_trial_activated_email
+from xectec_cp.modules.app_nodes.models import AppNode
 from xectec_cp.modules.billing.models import (
     Invoice,
     InvoiceStatus,
@@ -20,7 +23,7 @@ from xectec_cp.modules.billing.service import (
     create_invoice_for_workspace,
     serialize_invoice,
 )
-from xectec_cp.modules.catalog.models import Plan
+from xectec_cp.modules.catalog.models import Plan, PlanVersion
 from xectec_cp.modules.entitlements.models import (
     EntitlementOverride,
     EntitlementSnapshot,
@@ -52,6 +55,11 @@ from xectec_cp.modules.subscriptions.models import (
 from xectec_cp.modules.subscriptions.schemas import (
     AdminActionQueueOverviewOut,
     AdminAddMemberRequest,
+    AdminRejectRegistrationRequest,
+    AdminResendAppUrlResponse,
+    AdminStartTrialRequest,
+    AdminStartTrialResponse,
+    AdminUpdateCustomerProfileRequest,
     AdminWorkspaceControlRequest,
     AdminWorkspaceDetailOut,
     AdminWorkspaceListItem,
@@ -94,6 +102,11 @@ async def get_admin_action_queue_overview(
         return int((await db.execute(stmt)).scalar_one() or 0)
 
     total_ws = await _count(select(func.count(Workspace.id)))
+    queued_ws = await _count(
+        select(func.count(Workspace.id)).where(
+            Workspace.status == WorkspaceStatus.QUEUED_REGISTRATION.value
+        )
+    )
     active_ws = await _count(
         select(func.count(Workspace.id)).where(
             Workspace.status == WorkspaceStatus.ACTIVE.value
@@ -102,6 +115,11 @@ async def get_admin_action_queue_overview(
     trialing_ws = await _count(
         select(func.count(Workspace.id)).where(
             Workspace.status == WorkspaceStatus.TRIALING.value
+        )
+    )
+    trial_expired_ws = await _count(
+        select(func.count(Workspace.id)).where(
+            Workspace.status == WorkspaceStatus.TRIAL_EXPIRED.value
         )
     )
     pending_ws = await _count(
@@ -119,11 +137,30 @@ async def get_admin_action_queue_overview(
             Workspace.status == WorkspaceStatus.SUSPENDED.value
         )
     )
+    rejected_ws = await _count(
+        select(func.count(Workspace.id)).where(
+            Workspace.status == WorkspaceStatus.REJECTED.value
+        )
+    )
+    pending_invoices = await _count(
+        select(func.count(Invoice.id)).where(
+            Invoice.status.in_(
+                [
+                    InvoiceStatus.PENDING.value,
+                    InvoiceStatus.OPEN.value,
+                    InvoiceStatus.PARTIALLY_PAID.value,
+                    InvoiceStatus.OVERDUE.value,
+                ]
+            )
+        )
+    )
     pending_payments = await _count(
         select(func.count(Payment.id)).where(
             Payment.status.in_(
                 [
+                    PaymentStatus.PENDING.value,
                     PaymentStatus.PENDING_VERIFICATION.value,
+                    PaymentStatus.PARTIALLY_PAID.value,
                     PaymentStatus.INFO_REQUESTED.value,
                     PaymentStatus.SHORT_PAID.value,
                 ]
@@ -162,11 +199,15 @@ async def get_admin_action_queue_overview(
 
     return AdminActionQueueOverviewOut(
         total_workspaces=total_ws,
+        queued_registrations=queued_ws,
         active_workspaces=active_ws,
         trialing_workspaces=trialing_ws,
+        trial_expired_workspaces=trial_expired_ws,
         pending_payment_workspaces=pending_ws,
         grace_read_only_workspaces=grace_ws,
         suspended_workspaces=suspended_ws,
+        rejected_workspaces=rejected_ws,
+        pending_invoices=pending_invoices,
         pending_payments=pending_payments,
         open_inquiries=open_inquiries,
         expiring_in_14_days=expiring_soon,
@@ -179,91 +220,69 @@ async def get_admin_action_queue_overview(
 def _describe_workspace_status(
     ws: Workspace, sub_out, latest_invoice: Invoice | None
 ) -> tuple[str, str]:
-    if ws.status == WorkspaceStatus.PENDING_PAYMENT.value:
-        if latest_invoice is not None:
-            payments = sorted(
-                latest_invoice.payments, key=lambda x: x.created_at, reverse=True
-            )
-            pending_p = [
-                p
-                for p in payments
-                if p.status == PaymentStatus.PENDING_VERIFICATION.value
-            ]
-            info_p = [
-                p
-                for p in payments
-                if p.status == PaymentStatus.INFO_REQUESTED.value
-            ]
-            rejected_p = [
-                p for p in payments if p.status == PaymentStatus.REJECTED.value
-            ]
-            if pending_p:
-                if pending_p[0].submitted_by_actor.startswith("admin:"):
-                    return (
-                        "awaiting_checker",
-                        f"Invoice {latest_invoice.invoice_number}: offline ref recorded — waiting for 2nd Finance approval",
-                    )
-                return (
-                    "awaiting_verification",
-                    f"Invoice {latest_invoice.invoice_number}: ref {pending_p[0].transaction_ref} submitted — waiting for Finance verification",
-                )
-            if latest_invoice.status == InvoiceStatus.PARTIALLY_PAID.value:
-                bal = max(
-                    0, latest_invoice.total_minor - latest_invoice.amount_paid_minor
-                )
-                return (
-                    "partial_payment",
-                    f"Invoice {latest_invoice.invoice_number}: partial payment verified — {bal / 100:,.2f} {latest_invoice.currency_code} due",
-                )
-            if info_p:
-                return (
-                    "info_requested",
-                    f"Invoice {latest_invoice.invoice_number}: Finance asked customer for payment clarification",
-                )
-            if rejected_p:
-                return (
-                    "ref_rejected",
-                    f"Invoice {latest_invoice.invoice_number}: previous ref rejected — waiting for new payment ref",
-                )
-            return (
-                "invoice_sent",
-                f"Invoice {latest_invoice.invoice_number} sent — waiting for customer payment confirmation",
-            )
+    if ws.status == WorkspaceStatus.QUEUED_REGISTRATION.value:
+        req = ws.requested_plan_code or sub_out.plan_code
+        phone_state = "Phone verified" if ws.phone_verified else "Awaiting verification call"
         return (
-            "awaiting_invoice",
-            "Pending payment — no open invoice issued yet",
+            "queued_registration",
+            f"New {req.title()} registration — {phone_state}; verify details & start free trial",
         )
 
     if ws.status == WorkspaceStatus.TRIALING.value:
         days = sub_out.days_remaining
         suffix = f" ({days}d remaining)" if days is not None else ""
+        if latest_invoice and latest_invoice.status in {
+            InvoiceStatus.PENDING.value,
+            InvoiceStatus.OPEN.value,
+            InvoiceStatus.PARTIALLY_PAID.value,
+        }:
+            return (
+                "trial_invoice_pending",
+                f"{sub_out.plan_name} free trial active{suffix} — invoice {latest_invoice.invoice_number} pending payment",
+            )
         return (
             "trial_active",
-            f"{sub_out.plan_name} free trial active{suffix} — moves to Read-Only if unpaid at expiry",
+            f"{sub_out.plan_name} free trial active{suffix} — ready for invoice entry when converting to paid",
+        )
+
+    if ws.status == WorkspaceStatus.TRIAL_EXPIRED.value:
+        return (
+            "trial_expired",
+            f"{sub_out.plan_name} free trial ended — flagged for manual follow-up (extend trial, record payment, or suspend)",
+        )
+
+    if ws.status == WorkspaceStatus.REJECTED.value:
+        reason = f" — {ws.rejected_reason}" if ws.rejected_reason else ""
+        return ("rejected", f"Registration closed / rejected{reason}")
+
+    if ws.status == WorkspaceStatus.PENDING_PAYMENT.value:
+        if latest_invoice is not None:
+            return (
+                "invoice_pending",
+                f"Invoice {latest_invoice.invoice_number} pending payment confirmation",
+            )
+        return (
+            "awaiting_invoice",
+            "Pending payment — no open invoice recorded yet",
         )
 
     if ws.status == WorkspaceStatus.ACTIVE.value:
         if sub_out.status == SubscriptionStatus.PAST_DUE.value:
             return (
                 "past_due",
-                "Renewal invoice past due — grace window before Read-Only lock",
-            )
-        if sub_out.plan_code == "free":
-            return (
-                "active_free",
-                "Free workspace provisioned & active — no invoice required",
+                "Renewal period elapsed — follow up for renewal payment",
             )
         days = sub_out.days_remaining
         renew = f" — renews in {days}d" if days is not None else ""
         return (
             "active_paid",
-            f"{sub_out.plan_name} subscription paid & active{renew}",
+            f"{sub_out.plan_name} paid subscription active{renew}",
         )
 
     if ws.status == WorkspaceStatus.GRACE_READ_ONLY.value:
         return (
             "grace_read_only",
-            "Read-Only grace mode — uploads & AI blocked until renewal payment is confirmed",
+            "Read-Only mode — uploads & AI paused until reactivated",
         )
 
     if ws.status == WorkspaceStatus.SUSPENDED.value:
@@ -301,8 +320,19 @@ async def list_admin_workspaces(
     items: list[AdminWorkspaceListItem] = []
 
     for ws, org in rows:
-        if q and q not in org.name.lower() and q not in ws.id.lower():
-            continue
+        ws_summary = await serialize_workspace_summary(db, ws)
+        if q:
+            haystack = " ".join(
+                [
+                    org.name or "",
+                    ws.id or "",
+                    ws_summary.owner_email or "",
+                    ws_summary.owner_name or "",
+                    ws_summary.contact_phone or "",
+                ]
+            ).lower()
+            if q not in haystack:
+                continue
         sub = (
             await db.execute(
                 select(Subscription)
@@ -353,7 +383,7 @@ async def list_admin_workspaces(
         )
         items.append(
             AdminWorkspaceListItem(
-                workspace=await serialize_workspace_summary(db, ws),
+                workspace=ws_summary,
                 subscription=sub_out,
                 usage=usage_out,
                 status_stage=status_stage,
@@ -573,10 +603,16 @@ async def apply_admin_workspace_control(
 
     if payload.extend_days is not None:
         now = utcnow()
-        if sub.status == SubscriptionStatus.TRIALING.value:
+        if sub.status in {
+            SubscriptionStatus.TRIALING.value,
+            SubscriptionStatus.TRIAL_EXPIRED.value,
+        }:
             base = ensure_utc(sub.trial_ends_at) or now
             sub.trial_ends_at = max(base, now) + timedelta(days=payload.extend_days)
             sub.period_end_at = sub.trial_ends_at
+            if sub.status == SubscriptionStatus.TRIAL_EXPIRED.value:
+                sub.status = SubscriptionStatus.TRIALING.value
+                ws.status = WorkspaceStatus.TRIALING.value
         else:
             base = ensure_utc(sub.period_end_at) or now
             sub.period_end_at = max(base, now) + timedelta(days=payload.extend_days)
@@ -587,6 +623,11 @@ async def apply_admin_workspace_control(
         if payload.status == WorkspaceStatus.ACTIVE.value:
             sub.status = SubscriptionStatus.ACTIVE.value
             sub.grace_ends_at = None
+        elif payload.status == WorkspaceStatus.TRIALING.value:
+            sub.status = SubscriptionStatus.TRIALING.value
+            sub.grace_ends_at = None
+        elif payload.status == WorkspaceStatus.TRIAL_EXPIRED.value:
+            sub.status = SubscriptionStatus.TRIAL_EXPIRED.value
         elif payload.status == WorkspaceStatus.GRACE_READ_ONLY.value:
             sub.status = SubscriptionStatus.GRACE_READ_ONLY.value
         elif payload.status == WorkspaceStatus.SUSPENDED.value:
@@ -837,6 +878,448 @@ async def admin_add_workspace_member(
         status=mem.status,
         joined_at=mem.joined_at,
     )
+
+
+async def _get_workspace_owner(db: AsyncSession, workspace_id: str) -> User | None:
+    return (
+        await db.execute(
+            select(User)
+            .join(WorkspaceMembership, WorkspaceMembership.user_id == User.id)
+            .where(
+                WorkspaceMembership.workspace_id == workspace_id,
+                WorkspaceMembership.role == WorkspaceRole.ORG_OWNER.value,
+                WorkspaceMembership.status == MembershipStatus.ACTIVE.value,
+            )
+            .order_by(WorkspaceMembership.joined_at.asc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
+def _normalize_optional_http_url(raw: str | None) -> str | None:
+    if raw is None or not raw.strip():
+        return None
+    cleaned = raw.strip()
+    if not (cleaned.startswith("https://") or cleaned.startswith("http://")):
+        raise ProblemDetailError(
+            status_code=422,
+            code="invalid_launch_url",
+            title="Invalid App URL",
+            detail="Manual App URL override must start with http:// or https://.",
+        )
+    return cleaned
+
+
+async def admin_start_customer_trial(
+    db: AsyncSession,
+    *,
+    admin: AdminUser,
+    workspace_id: str,
+    payload: AdminStartTrialRequest,
+    request_id: str | None = None,
+) -> AdminStartTrialResponse:
+    """Verify onboarding details collected on call, provision App Node, start Free Trial & email App URL."""
+    ws = (
+        await db.execute(select(Workspace).where(Workspace.id == workspace_id))
+    ).scalar_one_or_none()
+    if ws is None:
+        raise ProblemDetailError(
+            status_code=404,
+            code="workspace_not_found",
+            title="Customer Not Found",
+            detail="Customer workspace does not exist.",
+        )
+    if ws.status not in {
+        WorkspaceStatus.QUEUED_REGISTRATION.value,
+        WorkspaceStatus.REJECTED.value,
+        WorkspaceStatus.TRIAL_EXPIRED.value,
+    }:
+        raise ProblemDetailError(
+            status_code=409,
+            code="trial_already_started",
+            title="Workspace Already Provisioned",
+            detail=f"This customer is currently '{ws.status}'. Use subscription control to extend or update.",
+        )
+
+    org = (
+        await db.execute(select(Organization).where(Organization.id == ws.organization_id))
+    ).scalar_one()
+    sub = (
+        await db.execute(
+            select(Subscription)
+            .where(Subscription.workspace_id == ws.id)
+            .order_by(Subscription.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one()
+
+    plan = (
+        await db.execute(
+            select(Plan)
+            .options(selectinload(Plan.versions))
+            .where(Plan.code == payload.plan_code, Plan.is_active.is_(True))
+        )
+    ).scalar_one_or_none()
+    if plan is None:
+        raise ProblemDetailError(
+            status_code=404,
+            code="plan_not_found",
+            title="Plan Not Found",
+            detail=f"Plan '{payload.plan_code}' does not exist.",
+        )
+    ver = next((v for v in plan.versions if v.is_current), None)
+    if ver is None:
+        raise ProblemDetailError(
+            status_code=404,
+            code="plan_version_missing",
+            title="Plan Version Missing",
+            detail=f"Plan '{payload.plan_code}' has no active version.",
+        )
+
+    manual_url = _normalize_optional_http_url(payload.manual_launch_url)
+    now = utcnow()
+    prev_status = sub.status
+
+    # Update customer profile details gathered during the verification call
+    if payload.phone is not None and payload.phone.strip():
+        ws.contact_phone = payload.phone.strip()
+        owner_tmp = await _get_workspace_owner(db, ws.id)
+        if owner_tmp is not None:
+            owner_tmp.phone = payload.phone.strip()
+    ws.phone_verified = bool(payload.phone_verified)
+    if ws.phone_verified:
+        ws.phone_verified_at = ws.phone_verified_at or now
+        ws.phone_verified_by_admin_id = admin.id
+    if payload.tax_id is not None:
+        org.tax_id = payload.tax_id.strip() or None
+    if payload.billing_address is not None:
+        org.billing_address = payload.billing_address.strip() or None
+    ws.manual_launch_url = manual_url
+    if payload.onboarding_notes is not None:
+        ws.onboarding_notes = payload.onboarding_notes.strip() or None
+    ws.rejected_reason = None
+    ws.trial_days_granted = payload.trial_days
+
+    trial_ends = now + timedelta(days=payload.trial_days)
+
+    sub.plan_id = plan.id
+    sub.plan_version_id = ver.id
+    sub.billing_cycle = payload.billing_cycle
+    sub.currency_code = payload.currency_code
+    sub.payment_mode = PaymentMode.SYSTEM_TRIAL.value
+    sub.seat_count = payload.seat_limit
+    sub.status = SubscriptionStatus.TRIALING.value
+    sub.trial_ends_at = trial_ends
+    sub.period_start_at = now
+    sub.period_end_at = trial_ends
+    sub.grace_ends_at = None
+    sub.version += 1
+
+    ws.status = WorkspaceStatus.TRIALING.value
+    ws.seat_limit = payload.seat_limit
+    ws.storage_quota_bytes = ver.storage_quota_bytes
+    ws.version += 1
+
+    # Provision on selected (or least-loaded regional) App Node & enqueue webhooks
+    node = await assign_workspace_to_node(
+        db,
+        workspace=ws,
+        target_node_id=payload.app_node_id or None,
+        region_code=org.country_code,
+        self_serve_only=False,
+    )
+    effective_app_url = ws.manual_launch_url or node.launch_url
+
+    await enqueue_initial_workspace_sync(
+        db, workspace=ws, organization=org, node=node
+    )
+    await recompute_and_sign_entitlements(db, workspace_id=ws.id, enqueue_push=True)
+
+    db.add(
+        SubscriptionEvent(
+            subscription_id=sub.id,
+            workspace_id=ws.id,
+            event_type="subscription.trial_started",
+            from_status=prev_status,
+            to_status=sub.status,
+            actor_type="admin",
+            actor_id=admin.id,
+            reason=(
+                f"Phone verified & {payload.trial_days}-day {ver.name} free trial started"
+            ),
+            metadata_json={
+                "planCode": plan.code,
+                "seatLimit": payload.seat_limit,
+                "trialDays": payload.trial_days,
+                "appNodeCode": node.code,
+                "appUrl": effective_app_url,
+                "phoneVerified": ws.phone_verified,
+                "taxId": org.tax_id,
+            },
+        )
+    )
+
+    record_audit(
+        db,
+        actor_type="admin",
+        actor_id=admin.id,
+        action="customer.trial_started",
+        target_type="workspace",
+        target_id=ws.id,
+        after_json={
+            "planCode": plan.code,
+            "seatLimit": payload.seat_limit,
+            "trialDays": payload.trial_days,
+            "appNodeCode": node.code,
+            "appUrl": effective_app_url,
+            "phoneVerified": ws.phone_verified,
+            "taxId": org.tax_id,
+        },
+        request_id=request_id,
+    )
+    await db.commit()
+
+    owner = await _get_workspace_owner(db, ws.id)
+    email_sent = False
+    email_error: str | None = None
+    if payload.send_app_url_email and owner is not None:
+        portal_console = f"{get_settings().portal_base_url.rstrip('/')}/console"
+        email_sent, email_error = await send_trial_activated_email(
+            to_email=owner.email,
+            full_name=owner.full_name,
+            organization_name=org.name,
+            plan_name=ver.name,
+            seat_limit=ws.seat_limit,
+            trial_days=payload.trial_days,
+            trial_ends_at=trial_ends,
+            app_url=effective_app_url,
+            console_url=portal_console,
+        )
+
+    detail = await get_admin_workspace_detail(db, ws.id)
+    return AdminStartTrialResponse(
+        customer=detail,
+        app_url=effective_app_url,
+        email_sent=email_sent,
+        email_error=email_error,
+    )
+
+
+async def admin_resend_app_url_email(
+    db: AsyncSession,
+    *,
+    admin: AdminUser,
+    workspace_id: str,
+    request_id: str | None = None,
+) -> AdminResendAppUrlResponse:
+    ws = (
+        await db.execute(select(Workspace).where(Workspace.id == workspace_id))
+    ).scalar_one_or_none()
+    if ws is None:
+        raise ProblemDetailError(
+            status_code=404,
+            code="workspace_not_found",
+            title="Customer Not Found",
+            detail="Customer workspace does not exist.",
+        )
+    org = (
+        await db.execute(select(Organization).where(Organization.id == ws.organization_id))
+    ).scalar_one()
+    sub = (
+        await db.execute(
+            select(Subscription)
+            .where(Subscription.workspace_id == ws.id)
+            .order_by(Subscription.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one()
+    ver = (
+        await db.execute(select(PlanVersion).where(PlanVersion.id == sub.plan_version_id))
+    ).scalar_one()
+    node = (
+        (await db.execute(select(AppNode).where(AppNode.id == ws.app_node_id))).scalar_one_or_none()
+        if ws.app_node_id
+        else None
+    )
+    app_url = ws.manual_launch_url or (node.launch_url if node else None)
+    if not app_url:
+        raise ProblemDetailError(
+            status_code=409,
+            code="app_url_not_assigned",
+            title="App URL Not Provisioned Yet",
+            detail="Start the free trial or assign an App Node before sending the App URL email.",
+        )
+
+    owner = await _get_workspace_owner(db, ws.id)
+    if owner is None:
+        raise ProblemDetailError(
+            status_code=404,
+            code="owner_not_found",
+            title="Customer Owner Missing",
+            detail="No primary contact email was found for this workspace.",
+        )
+
+    portal_console = f"{get_settings().portal_base_url.rstrip('/')}/console"
+    target_end = ensure_utc(sub.trial_ends_at) or ensure_utc(sub.period_end_at) or (
+        utcnow() + timedelta(days=ws.trial_days_granted or 14)
+    )
+    email_sent, email_error = await send_trial_activated_email(
+        to_email=owner.email,
+        full_name=owner.full_name,
+        organization_name=org.name,
+        plan_name=ver.name,
+        seat_limit=ws.seat_limit,
+        trial_days=ws.trial_days_granted or 14,
+        trial_ends_at=target_end,
+        app_url=app_url,
+        console_url=portal_console,
+    )
+    record_audit(
+        db,
+        actor_type="admin",
+        actor_id=admin.id,
+        action="customer.app_url_email_resent",
+        target_type="workspace",
+        target_id=ws.id,
+        after_json={"toEmail": owner.email, "appUrl": app_url, "emailSent": email_sent},
+        request_id=request_id,
+    )
+    await db.commit()
+    return AdminResendAppUrlResponse(
+        app_url=app_url,
+        to_email=owner.email,
+        email_sent=email_sent,
+        email_error=email_error,
+    )
+
+
+async def admin_reject_registration(
+    db: AsyncSession,
+    *,
+    admin: AdminUser,
+    workspace_id: str,
+    payload: AdminRejectRegistrationRequest,
+    request_id: str | None = None,
+) -> AdminWorkspaceDetailOut:
+    ws = (
+        await db.execute(select(Workspace).where(Workspace.id == workspace_id))
+    ).scalar_one_or_none()
+    if ws is None:
+        raise ProblemDetailError(
+            status_code=404,
+            code="workspace_not_found",
+            title="Customer Not Found",
+            detail="Customer workspace does not exist.",
+        )
+    if ws.status != WorkspaceStatus.QUEUED_REGISTRATION.value:
+        raise ProblemDetailError(
+            status_code=409,
+            code="cannot_reject_active_workspace",
+            title="Registration Already Processed",
+            detail="Only queued registrations can be rejected. Suspend an active workspace instead.",
+        )
+
+    sub = (
+        await db.execute(
+            select(Subscription)
+            .where(Subscription.workspace_id == ws.id)
+            .order_by(Subscription.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one()
+
+    prev = sub.status
+    ws.status = WorkspaceStatus.REJECTED.value
+    ws.rejected_reason = payload.reason.strip()
+    ws.version += 1
+    sub.status = SubscriptionStatus.REJECTED.value
+    sub.version += 1
+
+    db.add(
+        SubscriptionEvent(
+            subscription_id=sub.id,
+            workspace_id=ws.id,
+            event_type="registration.rejected",
+            from_status=prev,
+            to_status=sub.status,
+            actor_type="admin",
+            actor_id=admin.id,
+            reason=payload.reason.strip(),
+        )
+    )
+    record_audit(
+        db,
+        actor_type="admin",
+        actor_id=admin.id,
+        action="customer.registration_rejected",
+        target_type="workspace",
+        target_id=ws.id,
+        reason=payload.reason.strip(),
+        request_id=request_id,
+    )
+    await db.commit()
+    return await get_admin_workspace_detail(db, ws.id)
+
+
+async def admin_update_customer_profile(
+    db: AsyncSession,
+    *,
+    admin: AdminUser,
+    workspace_id: str,
+    payload: AdminUpdateCustomerProfileRequest,
+    request_id: str | None = None,
+) -> AdminWorkspaceDetailOut:
+    ws = (
+        await db.execute(select(Workspace).where(Workspace.id == workspace_id))
+    ).scalar_one_or_none()
+    if ws is None:
+        raise ProblemDetailError(
+            status_code=404,
+            code="workspace_not_found",
+            title="Customer Not Found",
+            detail="Customer workspace does not exist.",
+        )
+    org = (
+        await db.execute(select(Organization).where(Organization.id == ws.organization_id))
+    ).scalar_one()
+
+    if payload.organization_name is not None:
+        org.name = payload.organization_name.strip()
+    if payload.contact_phone is not None:
+        ws.contact_phone = payload.contact_phone.strip() or None
+        owner = await _get_workspace_owner(db, ws.id)
+        if owner is not None:
+            owner.phone = ws.contact_phone
+    if payload.phone_verified is not None:
+        ws.phone_verified = payload.phone_verified
+        if payload.phone_verified:
+            ws.phone_verified_at = utcnow()
+            ws.phone_verified_by_admin_id = admin.id
+        else:
+            ws.phone_verified_at = None
+            ws.phone_verified_by_admin_id = None
+    if payload.tax_id is not None:
+        org.tax_id = payload.tax_id.strip() or None
+    if payload.billing_address is not None:
+        org.billing_address = payload.billing_address.strip() or None
+    if payload.manual_launch_url is not None:
+        ws.manual_launch_url = _normalize_optional_http_url(payload.manual_launch_url)
+    if payload.onboarding_notes is not None:
+        ws.onboarding_notes = payload.onboarding_notes.strip() or None
+
+    ws.version += 1
+    record_audit(
+        db,
+        actor_type="admin",
+        actor_id=admin.id,
+        action="customer.profile_updated",
+        target_type="workspace",
+        target_id=ws.id,
+        after_json=payload.model_dump(exclude_none=True),
+        request_id=request_id,
+    )
+    await db.commit()
+    return await get_admin_workspace_detail(db, ws.id)
 
 
 # ======================== GOLD / ENTERPRISE SALES INQUIRIES ========================

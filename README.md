@@ -76,7 +76,19 @@ npm run db:reset
 
 ---
 
-## Production Deployment (`docker-compose.prod.yml`)
+## Windows IIS Production Deployment (`deploy/iis/`)
+
+For single Windows Server deployment behind **IIS 10 + ARR 3.0 + URL Rewrite 2.1** with NSSM Windows Services, native PostgreSQL 16, optional Redis, authenticated SMTP, and local disk invoice/receipt attachment storage:
+
+1. Build and package the standalone release (excludes `xectec-workspace-poc`):
+   ```powershell
+   .\deploy\iis\build-iis-release.ps1 -OutputDir "C:\XecTec\release"
+   ```
+2. Follow [`deploy/iis/IIS_DEPLOYMENT_GUIDE.md`](./deploy/iis/IIS_DEPLOYMENT_GUIDE.md) to configure `.env`, register the 4 NSSM services (`install-services.ps1`), create the 3 hardened IIS sites (`install-iis-sites.ps1`), and bind HTTPS certificates.
+
+---
+
+## Docker Production Deployment (`docker-compose.prod.yml`)
 
 1. Generate strong 64-byte secrets and an asymmetric `Ed25519` signing keypair:
    ```powershell

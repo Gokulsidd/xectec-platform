@@ -10,18 +10,14 @@ from xectec_cp.modules.tenants.models import MembershipStatus, WorkspaceRole
 
 
 class RegisterWorkspaceRequest(CamelModel):
+    account_type: Literal["individual", "organization"] | None = None
+    org_type: Literal["school", "business", "individual", "organization"] | None = None
     organization_name: str | None = Field(default=None, max_length=180)
-    org_type: Literal["school", "business", "individual"] = "school"
-    country_code: str = Field(default="TH", min_length=2, max_length=8)
-    tax_id: str | None = Field(default=None, max_length=64)
-    billing_address: str | None = Field(default=None, max_length=400)
     full_name: str = Field(min_length=2, max_length=160)
-    phone: str | None = Field(default=None, max_length=40)
-    plan_code: Literal["free", "bronze", "silver"] = "free"
-    billing_cycle: Literal["monthly", "yearly"] = "yearly"
-    currency_code: Literal["THB", "INR", "USD"] = "THB"
-    seat_count: int = Field(default=1, ge=1, le=10000)
-    activation_choice: Literal["instant", "trial", "manual_invoice"] = "instant"
+    phone: str = Field(min_length=5, max_length=40)
+    country_code: str = Field(default="TH", min_length=2, max_length=8)
+    terms_accepted: bool = False
+    requested_plan_code: Literal["individual", "bronze", "silver", "gold"] | None = None
 
 
 class WorkspaceSummaryOut(CamelModel):
@@ -32,6 +28,18 @@ class WorkspaceSummaryOut(CamelModel):
     country_code: str
     tax_id: str | None = None
     billing_address: str | None = None
+    requested_plan_code: str | None = None
+    contact_phone: str | None = None
+    phone_verified: bool = False
+    phone_verified_at: datetime | None = None
+    terms_accepted_at: datetime | None = None
+    trial_days_granted: int | None = None
+    manual_launch_url: str | None = None
+    onboarding_notes: str | None = None
+    rejected_reason: str | None = None
+    owner_email: str | None = None
+    owner_name: str | None = None
+    owner_email_verified: bool = False
     app_node_id: str | None = None
     app_node_code: str | None = None
     launch_url: str | None = None
@@ -142,7 +150,7 @@ class AcceptInviteRequest(CamelModel):
 
 
 class UpgradeSubscriptionRequest(CamelModel):
-    target_plan_code: Literal["bronze", "silver", "gold"]
+    target_plan_code: Literal["individual", "bronze", "silver", "gold"]
     billing_cycle: Literal["monthly", "yearly"] = "yearly"
     seat_count: int = Field(ge=1, le=10000)
     currency_code: Literal["THB", "INR", "USD"] | None = None

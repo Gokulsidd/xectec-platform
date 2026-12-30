@@ -14,6 +14,11 @@ from xectec_cp.modules.subscriptions.lifecycle import run_subscription_lifecycle
 from xectec_cp.modules.subscriptions.schemas import (
     AdminActionQueueOverviewOut,
     AdminAddMemberRequest,
+    AdminRejectRegistrationRequest,
+    AdminResendAppUrlResponse,
+    AdminStartTrialRequest,
+    AdminStartTrialResponse,
+    AdminUpdateCustomerProfileRequest,
     AdminWorkspaceControlRequest,
     AdminWorkspaceDetailOut,
     AdminWorkspaceListItem,
@@ -26,6 +31,10 @@ from xectec_cp.modules.subscriptions.schemas import (
 )
 from xectec_cp.modules.subscriptions.service import (
     admin_add_workspace_member,
+    admin_reject_registration,
+    admin_resend_app_url_email,
+    admin_start_customer_trial,
+    admin_update_customer_profile,
     apply_admin_workspace_control,
     convert_inquiry_to_workspace,
     create_entitlement_override,
@@ -74,6 +83,7 @@ async def admin_overview_route(
     return await get_admin_action_queue_overview(db)
 
 
+@admin_subscriptions_router.get("/customers", response_model=list[AdminWorkspaceListItem])
 @admin_subscriptions_router.get("/workspaces", response_model=list[AdminWorkspaceListItem])
 async def admin_list_workspaces_route(
     response: Response,
@@ -90,6 +100,9 @@ async def admin_list_workspaces_route(
 
 
 @admin_subscriptions_router.get(
+    "/customers/{workspace_id}", response_model=AdminWorkspaceDetailOut
+)
+@admin_subscriptions_router.get(
     "/workspaces/{workspace_id}", response_model=AdminWorkspaceDetailOut
 )
 async def admin_workspace_detail_route(
@@ -102,6 +115,91 @@ async def admin_workspace_detail_route(
     return await get_admin_workspace_detail(db, workspace_id)
 
 
+@admin_subscriptions_router.post(
+    "/customers/{workspace_id}/start-trial",
+    response_model=AdminStartTrialResponse,
+)
+@admin_subscriptions_router.post(
+    "/workspaces/{workspace_id}/start-trial",
+    response_model=AdminStartTrialResponse,
+)
+async def admin_start_trial_route(
+    workspace_id: str,
+    payload: AdminStartTrialRequest,
+    request: Request,
+    admin: AdminUser = Depends(require_admin_roles(*OPS_ROLES)),
+    db: AsyncSession = Depends(get_db),
+):
+    return await admin_start_customer_trial(
+        db,
+        admin=admin,
+        workspace_id=workspace_id,
+        payload=payload,
+        request_id=getattr(request.state, "request_id", None),
+    )
+
+
+@admin_subscriptions_router.post(
+    "/customers/{workspace_id}/resend-app-url",
+    response_model=AdminResendAppUrlResponse,
+)
+async def admin_resend_app_url_route(
+    workspace_id: str,
+    request: Request,
+    admin: AdminUser = Depends(require_admin_roles(*OPS_ROLES)),
+    db: AsyncSession = Depends(get_db),
+):
+    return await admin_resend_app_url_email(
+        db,
+        admin=admin,
+        workspace_id=workspace_id,
+        request_id=getattr(request.state, "request_id", None),
+    )
+
+
+@admin_subscriptions_router.post(
+    "/customers/{workspace_id}/reject",
+    response_model=AdminWorkspaceDetailOut,
+)
+async def admin_reject_registration_route(
+    workspace_id: str,
+    payload: AdminRejectRegistrationRequest,
+    request: Request,
+    admin: AdminUser = Depends(require_admin_roles(*OPS_ROLES)),
+    db: AsyncSession = Depends(get_db),
+):
+    return await admin_reject_registration(
+        db,
+        admin=admin,
+        workspace_id=workspace_id,
+        payload=payload,
+        request_id=getattr(request.state, "request_id", None),
+    )
+
+
+@admin_subscriptions_router.patch(
+    "/customers/{workspace_id}/profile",
+    response_model=AdminWorkspaceDetailOut,
+)
+async def admin_update_customer_profile_route(
+    workspace_id: str,
+    payload: AdminUpdateCustomerProfileRequest,
+    request: Request,
+    admin: AdminUser = Depends(require_admin_roles(*OPS_ROLES)),
+    db: AsyncSession = Depends(get_db),
+):
+    return await admin_update_customer_profile(
+        db,
+        admin=admin,
+        workspace_id=workspace_id,
+        payload=payload,
+        request_id=getattr(request.state, "request_id", None),
+    )
+
+
+@admin_subscriptions_router.patch(
+    "/customers/{workspace_id}/control", response_model=AdminWorkspaceDetailOut
+)
 @admin_subscriptions_router.patch(
     "/workspaces/{workspace_id}/control", response_model=AdminWorkspaceDetailOut
 )
@@ -121,6 +219,11 @@ async def admin_workspace_control_route(
     )
 
 
+@admin_subscriptions_router.post(
+    "/customers/{workspace_id}/overrides",
+    response_model=EntitlementOverrideOut,
+    status_code=status.HTTP_201_CREATED,
+)
 @admin_subscriptions_router.post(
     "/workspaces/{workspace_id}/overrides",
     response_model=EntitlementOverrideOut,
@@ -143,6 +246,10 @@ async def admin_create_override_route(
 
 
 @admin_subscriptions_router.delete(
+    "/customers/{workspace_id}/overrides/{override_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+@admin_subscriptions_router.delete(
     "/workspaces/{workspace_id}/overrides/{override_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
@@ -162,6 +269,11 @@ async def admin_revoke_override_route(
     )
 
 
+@admin_subscriptions_router.post(
+    "/customers/{workspace_id}/members",
+    response_model=WorkspaceMemberOut,
+    status_code=status.HTTP_201_CREATED,
+)
 @admin_subscriptions_router.post(
     "/workspaces/{workspace_id}/members",
     response_model=WorkspaceMemberOut,
@@ -183,6 +295,10 @@ async def admin_add_member_route(
     )
 
 
+@admin_subscriptions_router.patch(
+    "/customers/{workspace_id}/members/{membership_id}",
+    response_model=WorkspaceMemberOut,
+)
 @admin_subscriptions_router.patch(
     "/workspaces/{workspace_id}/members/{membership_id}",
     response_model=WorkspaceMemberOut,
@@ -206,6 +322,10 @@ async def admin_update_member_route(
     )
 
 
+@admin_subscriptions_router.delete(
+    "/customers/{workspace_id}/members/{membership_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
 @admin_subscriptions_router.delete(
     "/workspaces/{workspace_id}/members/{membership_id}",
     status_code=status.HTTP_204_NO_CONTENT,

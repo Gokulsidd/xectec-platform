@@ -6,6 +6,31 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Api V1 Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -479,6 +504,73 @@
                 "schema": {
                   "$ref": "#/components/schemas/ConsoleOverviewResponse"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/console/invoices/{invoice_id}/attachment": {
+      "get": {
+        "tags": [
+          "customer-console"
+        ],
+        "summary": "Console Download Invoice Attachment",
+        "description": "Allow authenticated workspace members to view/download only their own workspace's invoice attachment.",
+        "operationId": "console_download_invoice_attachment_api_v1_console_invoices__invoice_id__attachment_get",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Invoice Id"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Download"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspaceid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -1793,6 +1885,91 @@
         }
       }
     },
+    "/api/v1/admin/customers": {
+      "get": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin List Workspaces Route",
+        "operationId": "admin_list_workspaces_route_api_v1_admin_customers_get",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "plan",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plan"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminWorkspaceListItem"
+                  },
+                  "title": "Response Admin List Workspaces Route Api V1 Admin Customers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/workspaces/{workspace_id}": {
       "get": {
         "tags": [
@@ -1835,6 +2012,298 @@
         }
       }
     },
+    "/api/v1/admin/customers/{workspace_id}": {
+      "get": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Workspace Detail Route",
+        "operationId": "admin_workspace_detail_route_api_v1_admin_customers__workspace_id__get",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWorkspaceDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/workspaces/{workspace_id}/start-trial": {
+      "post": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Start Trial Route",
+        "operationId": "admin_start_trial_route_api_v1_admin_workspaces__workspace_id__start_trial_post",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminStartTrialRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStartTrialResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/customers/{workspace_id}/start-trial": {
+      "post": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Start Trial Route",
+        "operationId": "admin_start_trial_route_api_v1_admin_customers__workspace_id__start_trial_post",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminStartTrialRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStartTrialResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/customers/{workspace_id}/resend-app-url": {
+      "post": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Resend App Url Route",
+        "operationId": "admin_resend_app_url_route_api_v1_admin_customers__workspace_id__resend_app_url_post",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminResendAppUrlResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/customers/{workspace_id}/reject": {
+      "post": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Reject Registration Route",
+        "operationId": "admin_reject_registration_route_api_v1_admin_customers__workspace_id__reject_post",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminRejectRegistrationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWorkspaceDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/customers/{workspace_id}/profile": {
+      "patch": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Update Customer Profile Route",
+        "operationId": "admin_update_customer_profile_route_api_v1_admin_customers__workspace_id__profile_patch",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUpdateCustomerProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWorkspaceDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/workspaces/{workspace_id}/control": {
       "patch": {
         "tags": [
@@ -1842,6 +2311,58 @@
         ],
         "summary": "Admin Workspace Control Route",
         "operationId": "admin_workspace_control_route_api_v1_admin_workspaces__workspace_id__control_patch",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminWorkspaceControlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWorkspaceDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/customers/{workspace_id}/control": {
+      "patch": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Workspace Control Route",
+        "operationId": "admin_workspace_control_route_api_v1_admin_customers__workspace_id__control_patch",
         "parameters": [
           {
             "name": "workspace_id",
@@ -1939,6 +2460,58 @@
         }
       }
     },
+    "/api/v1/admin/customers/{workspace_id}/overrides": {
+      "post": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Create Override Route",
+        "operationId": "admin_create_override_route_api_v1_admin_customers__workspace_id__overrides_post",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEntitlementOverrideRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitlementOverrideOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/workspaces/{workspace_id}/overrides/{override_id}": {
       "delete": {
         "tags": [
@@ -1983,6 +2556,50 @@
         }
       }
     },
+    "/api/v1/admin/customers/{workspace_id}/overrides/{override_id}": {
+      "delete": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Revoke Override Route",
+        "operationId": "admin_revoke_override_route_api_v1_admin_customers__workspace_id__overrides__override_id__delete",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "override_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Override Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/workspaces/{workspace_id}/members": {
       "post": {
         "tags": [
@@ -1990,6 +2607,58 @@
         ],
         "summary": "Admin Add Member Route",
         "operationId": "admin_add_member_route_api_v1_admin_workspaces__workspace_id__members_post",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminAddMemberRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceMemberOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/customers/{workspace_id}/members": {
+      "post": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Add Member Route",
+        "operationId": "admin_add_member_route_api_v1_admin_customers__workspace_id__members_post",
         "parameters": [
           {
             "name": "workspace_id",
@@ -2101,6 +2770,109 @@
         ],
         "summary": "Admin Remove Member Route",
         "operationId": "admin_remove_member_route_api_v1_admin_workspaces__workspace_id__members__membership_id__delete",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "membership_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Membership Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/customers/{workspace_id}/members/{membership_id}": {
+      "patch": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Update Member Route",
+        "operationId": "admin_update_member_route_api_v1_admin_customers__workspace_id__members__membership_id__patch",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "membership_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Membership Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceMemberOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin-subscriptions"
+        ],
+        "summary": "Admin Remove Member Route",
+        "operationId": "admin_remove_member_route_api_v1_admin_customers__workspace_id__members__membership_id__delete",
         "parameters": [
           {
             "name": "workspace_id",
@@ -2353,6 +3125,252 @@
                   },
                   "title": "Response Admin Payments Queue Api V1 Admin Payments Get"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/invoices": {
+      "get": {
+        "tags": [
+          "admin-billing"
+        ],
+        "summary": "Admin Invoices Queue",
+        "operationId": "admin_invoices_queue_api_v1_admin_invoices_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminInvoiceQueueItem"
+                  },
+                  "title": "Response Admin Invoices Queue Api V1 Admin Invoices Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/invoices/manual": {
+      "post": {
+        "tags": [
+          "admin-billing"
+        ],
+        "summary": "Admin Create Manual Invoice Route",
+        "operationId": "admin_create_manual_invoice_route_api_v1_admin_invoices_manual_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_admin_create_manual_invoice_route_api_v1_admin_invoices_manual_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/invoices/{invoice_id}/payment-status": {
+      "patch": {
+        "tags": [
+          "admin-billing"
+        ],
+        "summary": "Admin Update Manual Invoice Payment Route",
+        "operationId": "admin_update_manual_invoice_payment_route_api_v1_admin_invoices__invoice_id__payment_status_patch",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Invoice Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_admin_update_manual_invoice_payment_route_api_v1_admin_invoices__invoice_id__payment_status_patch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/invoices/{invoice_id}/attachment": {
+      "get": {
+        "tags": [
+          "admin-billing"
+        ],
+        "summary": "Admin Download Invoice Attachment",
+        "operationId": "admin_download_invoice_attachment_api_v1_admin_invoices__invoice_id__attachment_get",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Invoice Id"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Download"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/payments/{payment_id}/receipt": {
+      "get": {
+        "tags": [
+          "admin-billing"
+        ],
+        "summary": "Admin Download Payment Receipt",
+        "operationId": "admin_download_payment_receipt_api_v1_admin_payments__payment_id__receipt_get",
+        "parameters": [
+          {
+            "name": "payment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Payment Id"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Download"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -2772,6 +3790,93 @@
           }
         }
       }
+    },
+    "/api/v1/admin/api-activity": {
+      "get": {
+        "tags": [
+          "governance"
+        ],
+        "summary": "Get Live Api Activity",
+        "operationId": "get_live_api_activity_api_v1_admin_api_activity_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "all",
+              "title": "Category"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 300,
+              "minimum": 1,
+              "default": 120,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Live Api Activity Api V1 Admin Api Activity Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "governance"
+        ],
+        "summary": "Reset Live Api Activity",
+        "operationId": "reset_live_api_activity_api_v1_admin_api_activity_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Reset Live Api Activity Api V1 Admin Api Activity Delete"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2838,6 +3943,11 @@
             "type": "integer",
             "title": "Totalworkspaces"
           },
+          "queuedRegistrations": {
+            "type": "integer",
+            "title": "Queuedregistrations",
+            "default": 0
+          },
           "activeWorkspaces": {
             "type": "integer",
             "title": "Activeworkspaces"
@@ -2845,6 +3955,11 @@
           "trialingWorkspaces": {
             "type": "integer",
             "title": "Trialingworkspaces"
+          },
+          "trialExpiredWorkspaces": {
+            "type": "integer",
+            "title": "Trialexpiredworkspaces",
+            "default": 0
           },
           "pendingPaymentWorkspaces": {
             "type": "integer",
@@ -2857,6 +3972,16 @@
           "suspendedWorkspaces": {
             "type": "integer",
             "title": "Suspendedworkspaces"
+          },
+          "rejectedWorkspaces": {
+            "type": "integer",
+            "title": "Rejectedworkspaces",
+            "default": 0
+          },
+          "pendingInvoices": {
+            "type": "integer",
+            "title": "Pendinginvoices",
+            "default": 0
           },
           "pendingPayments": {
             "type": "integer",
@@ -2953,6 +4078,323 @@
         ],
         "title": "AdminAuthResponse"
       },
+      "AdminInvoiceQueueItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "title": "Invoicenumber"
+          },
+          "invoiceDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoicedate"
+          },
+          "invoiceType": {
+            "type": "string",
+            "title": "Invoicetype"
+          },
+          "workspaceId": {
+            "type": "string",
+            "title": "Workspaceid"
+          },
+          "organizationName": {
+            "type": "string",
+            "title": "Organizationname"
+          },
+          "workspaceStatus": {
+            "type": "string",
+            "title": "Workspacestatus"
+          },
+          "ownerEmail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owneremail"
+          },
+          "contactPhone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contactphone"
+          },
+          "assignedAppNodeCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignedappnodecode"
+          },
+          "planCode": {
+            "type": "string",
+            "title": "Plancode"
+          },
+          "billingCycle": {
+            "type": "string",
+            "title": "Billingcycle"
+          },
+          "seatCount": {
+            "type": "integer",
+            "title": "Seatcount"
+          },
+          "currencyCode": {
+            "type": "string",
+            "title": "Currencycode"
+          },
+          "subtotalMinor": {
+            "type": "integer",
+            "title": "Subtotalminor"
+          },
+          "taxName": {
+            "type": "string",
+            "title": "Taxname"
+          },
+          "taxRateBps": {
+            "type": "integer",
+            "title": "Taxratebps"
+          },
+          "taxMinor": {
+            "type": "integer",
+            "title": "Taxminor"
+          },
+          "totalMinor": {
+            "type": "integer",
+            "title": "Totalminor"
+          },
+          "amountPaidMinor": {
+            "type": "integer",
+            "title": "Amountpaidminor"
+          },
+          "balanceMinor": {
+            "type": "integer",
+            "title": "Balanceminor"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "statusStage": {
+            "type": "string",
+            "title": "Statusstage"
+          },
+          "statusReason": {
+            "type": "string",
+            "title": "Statusreason"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "hasAttachment": {
+            "type": "boolean",
+            "title": "Hasattachment",
+            "default": false
+          },
+          "attachmentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachmentname"
+          },
+          "attachmentMime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachmentmime"
+          },
+          "attachmentSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachmentsize"
+          },
+          "paymentsCount": {
+            "type": "integer",
+            "title": "Paymentscount"
+          },
+          "pendingPaymentsCount": {
+            "type": "integer",
+            "title": "Pendingpaymentscount"
+          },
+          "latestPaymentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestpaymentid"
+          },
+          "latestPaymentMethod": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestpaymentmethod"
+          },
+          "latestPaymentRef": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestpaymentref"
+          },
+          "latestPaymentDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestpaymentdate"
+          },
+          "latestPaymentStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestpaymentstatus"
+          },
+          "latestPaymentNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latestpaymentnote"
+          },
+          "hasReceipt": {
+            "type": "boolean",
+            "title": "Hasreceipt",
+            "default": false
+          },
+          "receiptName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiptname"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Dueat"
+          },
+          "paidAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paidat"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "invoiceNumber",
+          "invoiceType",
+          "workspaceId",
+          "organizationName",
+          "workspaceStatus",
+          "planCode",
+          "billingCycle",
+          "seatCount",
+          "currencyCode",
+          "subtotalMinor",
+          "taxName",
+          "taxRateBps",
+          "taxMinor",
+          "totalMinor",
+          "amountPaidMinor",
+          "balanceMinor",
+          "status",
+          "statusStage",
+          "statusReason",
+          "paymentsCount",
+          "pendingPaymentsCount",
+          "dueAt",
+          "createdAt"
+        ],
+        "title": "AdminInvoiceQueueItem"
+      },
       "AdminLoginRequest": {
         "properties": {
           "email": {
@@ -2989,7 +4431,14 @@
             "title": "Method"
           },
           "transactionRef": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Transactionref"
           },
           "submittedMinor": {
@@ -3001,7 +4450,14 @@
             "title": "Receivedminor"
           },
           "transferDate": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Transferdate"
           },
           "payerNote": {
@@ -3057,6 +4513,44 @@
             ],
             "title": "Verifiedat"
           },
+          "hasReceipt": {
+            "type": "boolean",
+            "title": "Hasreceipt",
+            "default": false
+          },
+          "receiptName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiptname"
+          },
+          "receiptMime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiptmime"
+          },
+          "receiptSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiptsize"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -3104,6 +4598,11 @@
               }
             ],
             "title": "Assignedappnodeid"
+          },
+          "statusReason": {
+            "type": "string",
+            "title": "Statusreason",
+            "default": ""
           }
         },
         "type": "object",
@@ -3111,10 +4610,8 @@
           "id",
           "invoiceId",
           "method",
-          "transactionRef",
           "submittedMinor",
           "receivedMinor",
-          "transferDate",
           "submittedByActor",
           "status",
           "createdAt",
@@ -3288,6 +4785,55 @@
         ],
         "title": "AdminPlanVersionOut"
       },
+      "AdminRejectRegistrationRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 4,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "AdminRejectRegistrationRequest"
+      },
+      "AdminResendAppUrlResponse": {
+        "properties": {
+          "appUrl": {
+            "type": "string",
+            "title": "Appurl"
+          },
+          "toEmail": {
+            "type": "string",
+            "title": "Toemail"
+          },
+          "emailSent": {
+            "type": "boolean",
+            "title": "Emailsent"
+          },
+          "emailError": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emailerror"
+          }
+        },
+        "type": "object",
+        "required": [
+          "appUrl",
+          "toEmail",
+          "emailSent"
+        ],
+        "title": "AdminResendAppUrlResponse"
+      },
       "AdminRole": {
         "type": "string",
         "enum": [
@@ -3297,6 +4843,262 @@
           "support_readonly"
         ],
         "title": "AdminRole"
+      },
+      "AdminStartTrialRequest": {
+        "properties": {
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "phoneVerified": {
+            "type": "boolean",
+            "title": "Phoneverified",
+            "default": true
+          },
+          "taxId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxid"
+          },
+          "billingAddress": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billingaddress"
+          },
+          "planCode": {
+            "type": "string",
+            "enum": [
+              "individual",
+              "bronze",
+              "silver",
+              "gold"
+            ],
+            "title": "Plancode"
+          },
+          "billingCycle": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "yearly"
+            ],
+            "title": "Billingcycle",
+            "default": "yearly"
+          },
+          "currencyCode": {
+            "type": "string",
+            "enum": [
+              "THB",
+              "INR",
+              "USD"
+            ],
+            "title": "Currencycode",
+            "default": "THB"
+          },
+          "seatLimit": {
+            "type": "integer",
+            "maximum": 50000.0,
+            "minimum": 1.0,
+            "title": "Seatlimit"
+          },
+          "trialDays": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Trialdays",
+            "default": 14
+          },
+          "appNodeId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appnodeid"
+          },
+          "manualLaunchUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manuallaunchurl"
+          },
+          "onboardingNotes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboardingnotes"
+          },
+          "sendAppUrlEmail": {
+            "type": "boolean",
+            "title": "Sendappurlemail",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "planCode",
+          "seatLimit"
+        ],
+        "title": "AdminStartTrialRequest"
+      },
+      "AdminStartTrialResponse": {
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/AdminWorkspaceDetailOut"
+          },
+          "appUrl": {
+            "type": "string",
+            "title": "Appurl"
+          },
+          "emailSent": {
+            "type": "boolean",
+            "title": "Emailsent"
+          },
+          "emailError": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emailerror"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer",
+          "appUrl",
+          "emailSent"
+        ],
+        "title": "AdminStartTrialResponse"
+      },
+      "AdminUpdateCustomerProfileRequest": {
+        "properties": {
+          "organizationName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 180,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organizationname"
+          },
+          "contactPhone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contactphone"
+          },
+          "phoneVerified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phoneverified"
+          },
+          "taxId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxid"
+          },
+          "billingAddress": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billingaddress"
+          },
+          "manualLaunchUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manuallaunchurl"
+          },
+          "onboardingNotes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboardingnotes"
+          }
+        },
+        "type": "object",
+        "title": "AdminUpdateCustomerProfileRequest"
       },
       "AdminUserOut": {
         "properties": {
@@ -3422,7 +5224,7 @@
               {
                 "type": "string",
                 "enum": [
-                  "free",
+                  "individual",
                   "bronze",
                   "silver",
                   "gold"
@@ -3452,6 +5254,8 @@
               {
                 "type": "string",
                 "enum": [
+                  "trialing",
+                  "trial_expired",
                   "active",
                   "grace_read_only",
                   "suspended",
@@ -3498,6 +5302,16 @@
           },
           "subscription": {
             "$ref": "#/components/schemas/SubscriptionSummaryOut"
+          },
+          "statusStage": {
+            "type": "string",
+            "title": "Statusstage",
+            "default": ""
+          },
+          "statusDetail": {
+            "type": "string",
+            "title": "Statusdetail",
+            "default": ""
           },
           "latestEntitlement": {
             "anyOf": [
@@ -3580,6 +5394,16 @@
                 "type": "null"
               }
             ]
+          },
+          "statusStage": {
+            "type": "string",
+            "title": "Statusstage",
+            "default": ""
+          },
+          "statusDetail": {
+            "type": "string",
+            "title": "Statusdetail",
+            "default": ""
           }
         },
         "type": "object",
@@ -3811,6 +5635,221 @@
         ],
         "title": "AuditLogOut"
       },
+      "Body_admin_create_manual_invoice_route_api_v1_admin_invoices_manual_post": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "title": "Workspace Id"
+          },
+          "invoice_number": {
+            "type": "string",
+            "title": "Invoice Number"
+          },
+          "invoice_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Date"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "plan_code": {
+            "type": "string",
+            "title": "Plan Code",
+            "default": "bronze"
+          },
+          "billing_cycle": {
+            "type": "string",
+            "title": "Billing Cycle",
+            "default": "yearly"
+          },
+          "seat_count": {
+            "type": "integer",
+            "title": "Seat Count",
+            "default": 1
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code",
+            "default": "THB"
+          },
+          "subtotal_minor": {
+            "type": "integer",
+            "title": "Subtotal Minor",
+            "default": 0
+          },
+          "tax_name": {
+            "type": "string",
+            "title": "Tax Name",
+            "default": "VAT"
+          },
+          "tax_rate_bps": {
+            "type": "integer",
+            "title": "Tax Rate Bps",
+            "default": 0
+          },
+          "tax_minor": {
+            "type": "integer",
+            "title": "Tax Minor",
+            "default": 0
+          },
+          "total_minor": {
+            "type": "integer",
+            "title": "Total Minor"
+          },
+          "payment_method": {
+            "type": "string",
+            "title": "Payment Method",
+            "default": "bank_transfer"
+          },
+          "transaction_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Ref"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "attachment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "invoice_number",
+          "total_minor"
+        ],
+        "title": "Body_admin_create_manual_invoice_route_api_v1_admin_invoices_manual_post"
+      },
+      "Body_admin_update_manual_invoice_payment_route_api_v1_admin_invoices__invoice_id__payment_status_patch": {
+        "properties": {
+          "new_status": {
+            "type": "string",
+            "title": "New Status"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method"
+          },
+          "transaction_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Ref"
+          },
+          "amount_paid_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paid Minor"
+          },
+          "payment_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Date"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "app_node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Node Id"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new_status"
+        ],
+        "title": "Body_admin_update_manual_invoice_payment_route_api_v1_admin_invoices__invoice_id__payment_status_patch"
+      },
       "ConsoleOverviewResponse": {
         "properties": {
           "workspace": {
@@ -3874,6 +5913,7 @@
           "planCode": {
             "type": "string",
             "enum": [
+              "individual",
               "bronze",
               "silver",
               "gold"
@@ -4451,6 +6491,17 @@
             "type": "array",
             "title": "Workspaces"
           },
+          "assignedNodeCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignednodecode"
+          },
           "redirectUrl": {
             "anyOf": [
               {
@@ -4891,6 +6942,17 @@
             "type": "string",
             "title": "Invoicenumber"
           },
+          "invoiceDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoicedate"
+          },
           "workspaceId": {
             "type": "string",
             "title": "Workspaceid"
@@ -4968,6 +7030,55 @@
               }
             ],
             "title": "Notes"
+          },
+          "hasAttachment": {
+            "type": "boolean",
+            "title": "Hasattachment",
+            "default": false
+          },
+          "attachmentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachmentname"
+          },
+          "attachmentMime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachmentmime"
+          },
+          "attachmentSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachmentsize"
+          },
+          "createdByAdminId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdbyadminid"
           },
           "dueAt": {
             "type": "string",
@@ -5295,7 +7406,12 @@
         "enum": [
           "bank_transfer",
           "promptpay",
+          "upi",
+          "wire_transfer",
+          "cheque",
+          "cash",
           "corporate_po",
+          "other",
           "gateway"
         ],
         "title": "PaymentMethod"
@@ -5315,7 +7431,14 @@
             "title": "Method"
           },
           "transactionRef": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Transactionref"
           },
           "submittedMinor": {
@@ -5327,7 +7450,14 @@
             "title": "Receivedminor"
           },
           "transferDate": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Transferdate"
           },
           "payerNote": {
@@ -5383,6 +7513,44 @@
             ],
             "title": "Verifiedat"
           },
+          "hasReceipt": {
+            "type": "boolean",
+            "title": "Hasreceipt",
+            "default": false
+          },
+          "receiptName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiptname"
+          },
+          "receiptMime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiptmime"
+          },
+          "receiptSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiptsize"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -5394,10 +7562,8 @@
           "id",
           "invoiceId",
           "method",
-          "transactionRef",
           "submittedMinor",
           "receivedMinor",
-          "transferDate",
           "submittedByActor",
           "status",
           "createdAt"
@@ -5813,52 +7979,49 @@
       },
       "RegisterWorkspaceRequest": {
         "properties": {
-          "organizationName": {
-            "type": "string",
-            "maxLength": 180,
-            "minLength": 2,
-            "title": "Organizationname"
+          "accountType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "individual",
+                  "organization"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accounttype"
           },
           "orgType": {
-            "type": "string",
-            "enum": [
-              "school",
-              "business",
-              "individual"
-            ],
-            "title": "Orgtype",
-            "default": "school"
-          },
-          "countryCode": {
-            "type": "string",
-            "maxLength": 8,
-            "minLength": 2,
-            "title": "Countrycode",
-            "default": "TH"
-          },
-          "taxId": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 64
+                "enum": [
+                  "school",
+                  "business",
+                  "individual",
+                  "organization"
+                ]
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Taxid"
+            "title": "Orgtype"
           },
-          "billingAddress": {
+          "organizationName": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 400
+                "maxLength": 180
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Billingaddress"
+            "title": "Organizationname"
           },
           "fullName": {
             "type": "string",
@@ -5867,68 +8030,45 @@
             "title": "Fullname"
           },
           "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 5,
+            "title": "Phone"
+          },
+          "countryCode": {
+            "type": "string",
+            "maxLength": 8,
+            "minLength": 2,
+            "title": "Countrycode",
+            "default": "TH"
+          },
+          "termsAccepted": {
+            "type": "boolean",
+            "title": "Termsaccepted",
+            "default": false
+          },
+          "requestedPlanCode": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 40
+                "enum": [
+                  "individual",
+                  "bronze",
+                  "silver",
+                  "gold"
+                ]
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Phone"
-          },
-          "planCode": {
-            "type": "string",
-            "enum": [
-              "free",
-              "bronze",
-              "silver"
-            ],
-            "title": "Plancode",
-            "default": "free"
-          },
-          "billingCycle": {
-            "type": "string",
-            "enum": [
-              "monthly",
-              "yearly"
-            ],
-            "title": "Billingcycle",
-            "default": "yearly"
-          },
-          "currencyCode": {
-            "type": "string",
-            "enum": [
-              "THB",
-              "INR",
-              "USD"
-            ],
-            "title": "Currencycode",
-            "default": "THB"
-          },
-          "seatCount": {
-            "type": "integer",
-            "maximum": 10000.0,
-            "minimum": 1.0,
-            "title": "Seatcount",
-            "default": 2
-          },
-          "activationChoice": {
-            "type": "string",
-            "enum": [
-              "instant",
-              "trial",
-              "manual_invoice"
-            ],
-            "title": "Activationchoice",
-            "default": "instant"
+            "title": "Requestedplancode"
           }
         },
         "type": "object",
         "required": [
-          "organizationName",
-          "fullName"
+          "fullName",
+          "phone"
         ],
         "title": "RegisterWorkspaceRequest"
       },
@@ -6616,6 +8756,7 @@
           "targetPlanCode": {
             "type": "string",
             "enum": [
+              "individual",
               "bronze",
               "silver",
               "gold"
@@ -7035,6 +9176,128 @@
               }
             ],
             "title": "Billingaddress"
+          },
+          "requestedPlanCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestedplancode"
+          },
+          "contactPhone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contactphone"
+          },
+          "phoneVerified": {
+            "type": "boolean",
+            "title": "Phoneverified",
+            "default": false
+          },
+          "phoneVerifiedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phoneverifiedat"
+          },
+          "termsAcceptedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termsacceptedat"
+          },
+          "trialDaysGranted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trialdaysgranted"
+          },
+          "manualLaunchUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manuallaunchurl"
+          },
+          "onboardingNotes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboardingnotes"
+          },
+          "rejectedReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectedreason"
+          },
+          "ownerEmail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owneremail"
+          },
+          "ownerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownername"
+          },
+          "ownerEmailVerified": {
+            "type": "boolean",
+            "title": "Owneremailverified",
+            "default": false
           },
           "appNodeId": {
             "anyOf": [

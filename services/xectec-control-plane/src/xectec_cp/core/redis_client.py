@@ -58,15 +58,19 @@ class RedisRateLimiter:
 
 
 _redis_client: Redis | None = None
+_redis_retry_after: float = 0.0
 _memory_fallback = MemoryRateLimiter()
 
 
 async def get_redis() -> Redis | None:
-    global _redis_client
+    global _redis_client, _redis_retry_after
     settings = get_settings()
-    if settings.app_env == "test":
+    if settings.app_env == "test" or not settings.redis_url.strip():
         return None
     if _redis_client is None:
+        now = time.monotonic()
+        if now < _redis_retry_after:
+            return None
         try:
             client = Redis.from_url(
                 settings.redis_url,
@@ -77,6 +81,7 @@ async def get_redis() -> Redis | None:
             await client.ping()
             _redis_client = client
         except Exception:
+            _redis_retry_after = now + 60.0
             return None
     return _redis_client
 

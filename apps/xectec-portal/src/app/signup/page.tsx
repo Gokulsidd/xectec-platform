@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { getPlanCatalog, normalizeCurrency } from "@/lib/catalog-loader";
+import { headers } from "next/headers";
 import { SignupWorkbench } from "@/features/onboarding/signup-workbench";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "Sign Up",
-  description: "Create your XecTec Enterprise Workspace account and subscription.",
+  title: "Start Free Trial",
+  description:
+    "Register for a XecTec Enterprise Workspace free trial. Verify your email via OTP and our onboarding team will set up your workspace.",
 };
 
 export default async function SignupPage({
@@ -15,29 +16,43 @@ export default async function SignupPage({
 }: {
   searchParams: Promise<{
     plan?: string;
-    billing?: string;
-    seats?: string;
-    currency?: string;
+    track?: string;
   }>;
 }) {
   const params = await searchParams;
-  const currency = normalizeCurrency(params.currency);
-  const { catalog } = await getPlanCatalog(currency);
-  const rawPlan = (params.plan ?? "silver").toLowerCase();
-  const plan: "free" | "bronze" | "silver" =
-    rawPlan === "free" || rawPlan === "bronze" || rawPlan === "silver"
+  const reqHeaders = await headers();
+  const serverCountryHint =
+    reqHeaders.get("cf-ipcountry") ??
+    reqHeaders.get("x-country-code") ??
+    reqHeaders.get("x-vercel-ip-country") ??
+    null;
+
+  const rawPlan = (params.plan ?? "").toLowerCase();
+  const requestedPlan: "individual" | "bronze" | "silver" | "gold" | undefined =
+    rawPlan === "individual" ||
+    rawPlan === "bronze" ||
+    rawPlan === "silver" ||
+    rawPlan === "gold"
       ? rawPlan
-      : "silver";
-  const billing = params.billing === "monthly" ? "monthly" : "yearly";
-  const seats = Math.max(1, Number.parseInt(params.seats ?? "10", 10) || 10);
+      : rawPlan === "free"
+        ? "individual"
+        : undefined;
+
+  const initialAccountType: "individual" | "organization" =
+    params.track === "individual" || requestedPlan === "individual"
+      ? "individual"
+      : params.track === "organization" ||
+          requestedPlan === "bronze" ||
+          requestedPlan === "silver" ||
+          requestedPlan === "gold"
+        ? "organization"
+        : "individual";
 
   return (
     <SignupWorkbench
-      initialCatalog={catalog}
-      initialPlan={plan}
-      initialBilling={billing}
-      initialSeats={seats}
-      initialCurrency={currency}
+      initialAccountType={initialAccountType}
+      requestedPlan={requestedPlan}
+      serverCountryHint={serverCountryHint}
     />
   );
 }
