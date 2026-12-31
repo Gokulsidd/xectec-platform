@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -65,14 +65,41 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     enforce_maker_checker: bool = False
 
+    email_provider: Literal["graph", "smtp"] = "smtp"
+    email_from: str = ""
+
+    # Microsoft Graph API email provider (recommended for production over HTTPS :443)
+    ms_graph_tenant_id: str = ""
+    ms_graph_client_id: str = ""
+    ms_graph_client_secret: str = ""
+    ms_graph_sender_email: str = ""
+    ms_graph_timeout_seconds: float = 10.0
+    ms_graph_save_to_sent_items: bool = False
+
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_username: str = ""
     smtp_password: str = ""
+    smtp_access_token: str = ""
     smtp_use_tls: bool = False
     smtp_use_ssl: bool = False
     smtp_timeout_seconds: float = 10.0
     smtp_from: str = "no-reply@xectec.app"
+
+    @field_validator("email_provider", mode="before")
+    @classmethod
+    def _normalize_email_provider(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
+    @property
+    def resolved_graph_sender(self) -> str:
+        return (self.email_from or self.ms_graph_sender_email).strip()
+
+    @property
+    def resolved_smtp_from(self) -> str:
+        return (self.email_from or self.smtp_from).strip()
 
     upload_dir: str = "./uploads"
     max_upload_bytes: int = 10 * 1024 * 1024
@@ -101,6 +128,20 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "ENTITLEMENT_SIGNING_PRIVATE_KEY_PEM must be configured in production."
                 )
+            if self.email_provider == "graph":
+                for field_name in (
+                    "ms_graph_tenant_id",
+                    "ms_graph_client_id",
+                    "ms_graph_client_secret",
+                ):
+                    if not getattr(self, field_name).strip():
+                        raise ValueError(
+                            f"{field_name.upper()} must be configured when EMAIL_PROVIDER=graph in production."
+                        )
+                if not self.resolved_graph_sender:
+                    raise ValueError(
+                        "EMAIL_FROM (or MS_GRAPH_SENDER_EMAIL) must be configured when EMAIL_PROVIDER=graph in production."
+                    )
         return self
 
 

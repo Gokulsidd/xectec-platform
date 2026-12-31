@@ -1,21 +1,239 @@
-"""Authenticated SMTP email delivery for OTP verification and Free Trial activation."""
+"""Email delivery via Microsoft Graph (default for production) or SMTP (Mailpit / fallback)."""
 
 from __future__ import annotations
 
 import asyncio
+import base64
 import html
 import logging
 import smtplib
 import ssl
+import time
 from datetime import datetime
 from email.message import EmailMessage
+from urllib.parse import quote
+
+import httpx
 
 from xectec_cp.core.config import get_settings
 
 logger = logging.getLogger("xectec_cp.mailer")
 
+_GRAPH_TOKEN_LOCK = asyncio.Lock()
+_GRAPH_TOKEN_CACHE: dict[str, object] = {
+    "token": None,
+    "expires_at": 0.0,
+    "cache_key": None,
+}
 
-def _send_email_sync(
+
+def reset_graph_token_cache() -> None:
+    """Clear the cached Microsoft Graph OAuth2 token (used on 401 retry and in tests)."""
+    _GRAPH_TOKEN_CACHE["token"] = None
+    _GRAPH_TOKEN_CACHE["expires_at"] = 0.0
+    _GRAPH_TOKEN_CACHE["cache_key"] = None
+
+
+def _extract_graph_error(response: httpx.Response) -> str:
+    """Extract a safe, concise error description from a Microsoft Graph/Entra response."""
+    try:
+        payload = response.json()
+        if isinstance(payload, dict):
+            # Graph API error format: {"error": {"code": "...", "message": "..."}}
+            err = payload.get("error")
+            if isinstance(err, dict):
+                code = str(err.get("code") or "").strip()
+                message = str(err.get("message") or "").strip()
+                if code or message:
+                    return f"{code}: {message}".strip(": ")[:300]
+            # Entra OAuth2 error format: {"error": "...", "error_description": "..."}
+            desc = str(payload.get("error_description") or err or "").strip()
+            if desc:
+                return desc[:300]
+    except ValueError:
+        pass
+    text = response.text.strip()
+    return text[:300] if text else f"HTTP {response.status_code}"
+
+
+async def _get_graph_access_token(
+    client: httpx.AsyncClient,
+    *,
+    tenant_id: str,
+    client_id: str,
+    client_secret: str,
+    force_refresh: bool = False,
+) -> tuple[str | None, str | None]:
+    cache_key = f"{tenant_id}:{client_id}"
+    async with _GRAPH_TOKEN_LOCK:
+        now = time.monotonic()
+        cached_token = _GRAPH_TOKEN_CACHE.get("token")
+        expires_at = float(_GRAPH_TOKEN_CACHE.get("expires_at") or 0.0)
+        if (
+            not force_refresh
+            and isinstance(cached_token, str)
+            and cached_token
+            and _GRAPH_TOKEN_CACHE.get("cache_key") == cache_key
+            and now < expires_at
+        ):
+            return cached_token, None
+
+        token_url = (
+            f"https://login.microsoftonline.com/{quote(tenant_id, safe='')}/oauth2/v2.0/token"
+        )
+        try:
+            resp = await client.post(
+                token_url,
+                data={
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "scope": "https://graph.microsoft.com/.default",
+                    "grant_type": "client_credentials",
+                },
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+        except httpx.TimeoutException:
+            return None, "Microsoft Entra token request timed out."
+        except httpx.HTTPError as exc:
+            return None, f"Microsoft Entra token request failed: {exc.__class__.__name__}"
+
+        if resp.status_code != 200:
+            detail = _extract_graph_error(resp)
+            return None, f"Microsoft Entra token error ({resp.status_code}): {detail}"
+
+        try:
+            data = resp.json()
+        except ValueError:
+            return None, "Microsoft Entra returned invalid JSON."
+
+        token = data.get("access_token")
+        if not isinstance(token, str) or not token:
+            return None, "Microsoft Entra response missing access_token."
+
+        try:
+            expires_in = int(data.get("expires_in", 3600))
+        except (TypeError, ValueError):
+            expires_in = 3600
+        # Refresh 60 seconds before expiry (minimum 30s TTL floor when expires_in > 90)
+        _GRAPH_TOKEN_CACHE["token"] = token
+        _GRAPH_TOKEN_CACHE["expires_at"] = now + max(30, expires_in - 60)
+        _GRAPH_TOKEN_CACHE["cache_key"] = cache_key
+        return token, None
+
+
+async def _send_email_graph(
+    *,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str | None = None,
+    http_client: httpx.AsyncClient | None = None,
+) -> tuple[bool, str | None]:
+    settings = get_settings()
+    tenant_id = settings.ms_graph_tenant_id.strip()
+    client_id = settings.ms_graph_client_id.strip()
+    client_secret = settings.ms_graph_client_secret.strip()
+    sender_email = settings.resolved_graph_sender
+
+    missing = [
+        name
+        for name, val in (
+            ("MS_GRAPH_TENANT_ID", tenant_id),
+            ("MS_GRAPH_CLIENT_ID", client_id),
+            ("MS_GRAPH_CLIENT_SECRET", client_secret),
+            ("EMAIL_FROM", sender_email),
+        )
+        if not val
+    ]
+    if missing:
+        err = f"Missing Microsoft Graph config: {', '.join(missing)}"
+        logger.error("Graph email send aborted for %s: %s", to_email, err)
+        return False, err
+
+    timeout = max(2.0, float(settings.ms_graph_timeout_seconds))
+    send_url = f"https://graph.microsoft.com/v1.0/users/{quote(sender_email, safe='')}/sendMail"
+    payload = {
+        "message": {
+            "subject": subject,
+            "body": {
+                "contentType": "HTML" if html_body else "Text",
+                "content": html_body if html_body else text_body,
+            },
+            "toRecipients": [{"emailAddress": {"address": to_email}}],
+        },
+        "saveToSentItems": bool(settings.ms_graph_save_to_sent_items),
+    }
+
+    owns_client = http_client is None
+    client = http_client or httpx.AsyncClient(timeout=timeout)
+    try:
+        for attempt in range(2):
+            token, token_err = await _get_graph_access_token(
+                client,
+                tenant_id=tenant_id,
+                client_id=client_id,
+                client_secret=client_secret,
+                force_refresh=(attempt == 1),
+            )
+            if not token:
+                logger.error("Graph token acquisition failed for %s: %s", to_email, token_err)
+                return False, token_err
+
+            try:
+                resp = await client.post(
+                    send_url,
+                    json=payload,
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Content-Type": "application/json",
+                    },
+                )
+            except httpx.TimeoutException:
+                err = "Microsoft Graph sendMail request timed out."
+                logger.error("Graph send failed for %s: %s", to_email, err)
+                return False, err
+            except httpx.HTTPError as exc:
+                err = f"Microsoft Graph sendMail network error: {exc.__class__.__name__}"
+                logger.error("Graph send failed for %s: %s", to_email, err)
+                return False, err
+
+            if resp.status_code in (200, 202):
+                return True, None
+
+            # Retry once with a fresh token if cached token was revoked/expired
+            if resp.status_code == 401 and attempt == 0:
+                reset_graph_token_cache()
+                continue
+
+            detail = _extract_graph_error(resp)
+            err = f"Microsoft Graph sendMail error ({resp.status_code}): {detail}"
+            logger.error("Graph send failed for %s: %s", to_email, err)
+            return False, err
+
+        return False, "Microsoft Graph sendMail failed after token refresh."
+    finally:
+        if owns_client:
+            await client.aclose()
+
+
+def _smtp_authenticate(smtp: smtplib.SMTP) -> None:
+    """Authenticate SMTP using OAuth2 XOAUTH2 (AccessToken) when provided, else password."""
+    settings = get_settings()
+    username = settings.smtp_username.strip()
+    if not username:
+        return
+    access_token = settings.smtp_access_token.strip()
+    if access_token:
+        auth_string = f"user={username}\x01auth=Bearer {access_token}\x01\x01"
+        encoded = base64.b64encode(auth_string.encode("utf-8")).decode("ascii")
+        code, resp = smtp.docmd("AUTH", f"XOAUTH2 {encoded}")
+        if code != 235:
+            raise smtplib.SMTPAuthenticationError(code, resp)
+        return
+    smtp.login(username, settings.smtp_password)
+
+
+def _send_email_smtp_sync(
     *,
     to_email: str,
     subject: str,
@@ -23,14 +241,12 @@ def _send_email_sync(
     html_body: str | None = None,
 ) -> tuple[bool, str | None]:
     settings = get_settings()
-    if settings.app_env == "test":
-        return True, None
     if not settings.smtp_host.strip():
         return False, "SMTP_HOST is not configured."
 
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = settings.smtp_from
+    msg["From"] = settings.resolved_smtp_from
     msg["To"] = to_email
     msg.set_content(text_body)
     if html_body:
@@ -43,21 +259,45 @@ def _send_email_sync(
             with smtplib.SMTP_SSL(
                 settings.smtp_host, settings.smtp_port, timeout=timeout, context=ctx
             ) as smtp:
-                if settings.smtp_username:
-                    smtp.login(settings.smtp_username, settings.smtp_password)
+                _smtp_authenticate(smtp)
                 smtp.send_message(msg)
         else:
             with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=timeout) as smtp:
                 if settings.smtp_use_tls:
                     ctx = ssl.create_default_context()
                     smtp.starttls(context=ctx)
-                if settings.smtp_username:
-                    smtp.login(settings.smtp_username, settings.smtp_password)
+                _smtp_authenticate(smtp)
                 smtp.send_message(msg)
         return True, None
     except Exception as exc:
-        logger.warning("SMTP send failed for %s: %s", to_email, exc)
+        logger.error("SMTP send failed for %s: %s", to_email, exc)
         return False, str(exc)
+
+
+async def _send_email(
+    *,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str | None = None,
+) -> tuple[bool, str | None]:
+    settings = get_settings()
+    if settings.app_env == "test":
+        return True, None
+    if settings.email_provider == "graph":
+        return await _send_email_graph(
+            to_email=to_email,
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body,
+        )
+    return await asyncio.to_thread(
+        _send_email_smtp_sync,
+        to_email=to_email,
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
+    )
 
 
 async def send_otp_email(*, to_email: str, code: str) -> tuple[bool, str | None]:
@@ -78,8 +318,7 @@ async def send_otp_email(*, to_email: str, code: str) -> tuple[bool, str | None]
       <p style="font-size: 13px; color: #64748b;">This code expires in {settings.otp_ttl_minutes} minutes. If you did not request this, you can safely ignore this message.</p>
     </div>
     """
-    return await asyncio.to_thread(
-        _send_email_sync,
+    return await _send_email(
         to_email=to_email,
         subject="Your XecTec verification code",
         text_body=text_body,
@@ -135,8 +374,7 @@ async def send_trial_activated_email(
       <p style="font-size: 13px; color: #64748b;">If you have any questions during your trial, reply to your onboarding contact and our team will be happy to assist.</p>
     </div>
     """
-    return await asyncio.to_thread(
-        _send_email_sync,
+    return await _send_email(
         to_email=to_email,
         subject=f"Your XecTec Free Trial for {organization_name} is Ready",
         text_body=text_body,

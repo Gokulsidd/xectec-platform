@@ -23,7 +23,7 @@ Optional reference App Workspace nodes (`workspace-app1` on `:3011`, `workspace-
   - `xtportal.xectec.in`
   - `xtadmin.xectec.in`
   - `xtadminapi.xectec.in`
-- Outbound SMTP access (e.g. port `587` for Office 365 / SES / SMTP relay)
+- Outbound HTTPS `:443` access (for Microsoft Graph email delivery) or SMTP `:587` if using `EMAIL_PROVIDER=smtp`
 
 ---
 
@@ -57,7 +57,11 @@ Fill in:
 - `PORTAL_BASE_URL` (`https://xtportal.xectec.in`)
 - `APP_ALLOWED_ORIGINS` (lowercase JSON array: `["https://xtportal.xectec.in","https://xtadmin.xectec.in","https://xtadminapi.xectec.in"]`)
 - Generated secrets (`JWT_CUSTOMER_SECRET`, `JWT_ADMIN_SECRET`, `OTP_HMAC_SECRET`, `BRIDGE_HMAC_SECRET`, `ENTITLEMENT_SIGNING_PRIVATE_KEY_PEM`)
-- SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`)
+- Email provider (`EMAIL_PROVIDER=Graph` is default):
+  - `EMAIL_FROM` (e.g. `no-reply@xectec.in`)
+  - `MS_GRAPH_TENANT_ID`, `MS_GRAPH_CLIENT_ID`, `MS_GRAPH_CLIENT_SECRET`
+  - *(Requires Entra Application permission `Mail.Send` with Admin Consent)*
+  - *(Or set `EMAIL_PROVIDER=Smtp` with `SMTP_HOST=smtp.office365.com`, `SMTP_PORT=587`, `SMTP_USERNAME`, and `SMTP_ACCESS_TOKEN` or `SMTP_PASSWORD`)*
 
 ---
 

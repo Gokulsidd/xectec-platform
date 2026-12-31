@@ -86,6 +86,155 @@ def test_production_config_blocks_insecure_defaults() -> None:
     with pytest.raises(ValidationError, match="ENTITLEMENT_SIGNING_PRIVATE_KEY_PEM"):
         Settings(**bad_key)
 
+    bad_graph = _valid_prod_kwargs()
+    bad_graph["email_provider"] = "graph"
+    with pytest.raises(ValidationError, match="MS_GRAPH_TENANT_ID"):
+        Settings(**bad_graph)
+
+    ok_graph = _valid_prod_kwargs()
+    ok_graph.update(
+        {
+            "email_provider": "Graph",
+            "email_from": "no-reply@xectec.in",
+            "ms_graph_tenant_id": "11111111-2222-3333-4444-555555555555",
+            "ms_graph_client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            "ms_graph_client_secret": "super-secret-graph-value",
+        }
+    )
+    cfg_graph = Settings(**ok_graph)
+    assert cfg_graph.email_provider == "graph"
+    assert cfg_graph.resolved_graph_sender == "no-reply@xectec.in"
+
+
+@pytest.mark.asyncio
+async def test_ms_graph_mailer_caches_token_retries_401_and_surfaces_errors(
+    monkeypatch,
+) -> None:
+    """Microsoft Graph mailer caches OAuth2 token, refreshes once on 401, and returns safe errors."""
+    from xectec_cp.core import mailer
+
+    mailer.reset_graph_token_cache()
+    fake_settings = Settings(
+        app_env="development",
+        email_provider="graph",
+        ms_graph_tenant_id="tenant-123",
+        ms_graph_client_id="client-456",
+        ms_graph_client_secret="secret-789",
+        ms_graph_sender_email="no-reply@xectec.in",
+        ms_graph_save_to_sent_items=False,
+    )
+    monkeypatch.setattr(mailer, "get_settings", lambda: fake_settings)
+
+    token_calls = 0
+    send_calls = 0
+
+    def _ok_handler(request: httpx.Request) -> httpx.Response:
+        nonlocal token_calls, send_calls
+        if "oauth2/v2.0/token" in str(request.url):
+            token_calls += 1
+            return httpx.Response(
+                200,
+                json={"access_token": f"tok-{token_calls}", "expires_in": 3600},
+            )
+        assert request.url.path == "/v1.0/users/no-reply@xectec.in/sendMail"
+        send_calls += 1
+        body = json.loads(request.content.decode("utf-8"))
+        assert body["saveToSentItems"] is False
+        assert body["message"]["toRecipients"][0]["emailAddress"]["address"] == "user@xectec.in"
+        # First send returns 401 to verify automatic single token refresh + retry
+        if send_calls == 2:
+            assert request.headers["Authorization"] == "Bearer tok-1"
+            return httpx.Response(
+                401,
+                json={"error": {"code": "InvalidAuthenticationToken", "message": "expired"}},
+            )
+        return httpx.Response(202)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(_ok_handler))
+    try:
+        ok1, err1 = await mailer._send_email_graph(
+            to_email="user@xectec.in",
+            subject="Code",
+            text_body="123456",
+            html_body="<p>123456</p>",
+            http_client=client,
+        )
+        assert ok1 is True and err1 is None
+        assert token_calls == 1 and send_calls == 1
+
+        # Second call triggers 401 -> refreshes token -> retries and succeeds
+        ok2, err2 = await mailer._send_email_graph(
+            to_email="user@xectec.in",
+            subject="Code",
+            text_body="654321",
+            html_body="<p>654321</p>",
+            http_client=client,
+        )
+        assert ok2 is True and err2 is None
+        assert token_calls == 2 and send_calls == 3
+    finally:
+        await client.aclose()
+        mailer.reset_graph_token_cache()
+
+    def _err_handler(request: httpx.Request) -> httpx.Response:
+        if "oauth2/v2.0/token" in str(request.url):
+            return httpx.Response(200, json={"access_token": "tok-err", "expires_in": 3600})
+        return httpx.Response(
+            403,
+            json={
+                "error": {
+                    "code": "ErrorAccessDenied",
+                    "message": "Access is denied. Check Mail.Send permission.",
+                }
+            },
+        )
+
+    err_client = httpx.AsyncClient(transport=httpx.MockTransport(_err_handler))
+    try:
+        ok3, err3 = await mailer._send_email_graph(
+            to_email="user@xectec.in",
+            subject="Code",
+            text_body="111111",
+            http_client=err_client,
+        )
+        assert ok3 is False
+        assert err3 is not None and "ErrorAccessDenied" in err3
+    finally:
+        await err_client.aclose()
+        mailer.reset_graph_token_cache()
+
+
+@pytest.mark.asyncio
+async def test_otp_send_returns_502_and_skips_challenge_on_email_failure(
+    client: AsyncClient, db_session, monkeypatch
+) -> None:
+    """When email delivery fails, /auth/otp/send MUST return 502 and NOT persist an undelivered OTP."""
+    from sqlalchemy import select
+
+    from xectec_cp.modules.identity import service as identity_service
+    from xectec_cp.modules.identity.models import OtpChallenge
+
+    async def _fail_email(**_kwargs):
+        return False, "Microsoft Graph sendMail error (403): ErrorAccessDenied"
+
+    monkeypatch.setattr(identity_service, "send_otp_email", _fail_email)
+
+    res = await client.post(
+        "/api/v1/auth/otp/send", json={"email": "broken.mail@xectec.in"}
+    )
+    assert res.status_code == 502
+    body = res.json()
+    assert body["code"] == "email_delivery_failed"
+    assert "secret" not in res.text.lower()
+    assert "ErrorAccessDenied" not in res.text
+
+    rows = (
+        await db_session.execute(
+            select(OtpChallenge).where(OtpChallenge.email == "broken.mail@xectec.in")
+        )
+    ).scalars().all()
+    assert rows == []
+
 
 async def test_dp_hmac_rejects_missing_tampered_and_expired_signatures(
     client: AsyncClient,

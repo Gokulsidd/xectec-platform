@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 
 from fastapi import Request, Response
@@ -37,6 +38,8 @@ from xectec_cp.modules.identity.models import (
     User,
     UserStatus,
 )
+
+logger = logging.getLogger("xectec_cp.identity")
 
 
 def _set_auth_cookies(
@@ -89,6 +92,19 @@ async def send_customer_otp(
     settings = get_settings()
     code = generate_otp_code()
     ttl_seconds = settings.otp_ttl_minutes * 60
+
+    email_sent, email_error = await send_otp_email(to_email=norm_email, code=code)
+    if not email_sent:
+        logger.error(
+            "OTP email delivery failed for %s: %s", norm_email, email_error or "unknown error"
+        )
+        raise ProblemDetailError(
+            status_code=502,
+            code="email_delivery_failed",
+            title="Unable to Send Verification Code",
+            detail="We could not send the verification email right now. Please try again later.",
+        )
+
     challenge = OtpChallenge(
         email=norm_email,
         code_hash=hash_otp(norm_email, code),
@@ -97,7 +113,6 @@ async def send_customer_otp(
     db.add(challenge)
     await db.commit()
 
-    await send_otp_email(to_email=norm_email, code=code)
     dev_otp = (
         code if settings.auth_echo_dev_otp and settings.app_env != "production" else None
     )
