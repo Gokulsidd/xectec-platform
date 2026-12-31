@@ -3,3 +3,124 @@
 @import "@xectec/ui/styles/theme-classes.css";
 
 @source "../../../../packages/ui/src";
+
+/* ============================================================================
+ * Official XecTec Brand Gradient Palette (derived from public/xectec-logo.png)
+ * Sky Cyan (#29AAE1) -> Cobalt (#1274D6) -> Electric Royal (#063BC9)
+ * ============================================================================ */
+
+:root {
+  --xt-sky: #29aae1;
+  --xt-cobalt: #1274d6;
+  --xt-royal: #063bc9;
+  --xt-graphite: #3f4348;
+}
+
+.xt-auth-canvas {
+  position: relative;
+  background-color: #d9e2ec;
+  background-image:
+    radial-gradient(ellipse 66% 52% at 18% 8%, rgba(41, 170, 225, 0.2), transparent 62%),
+    radial-gradient(ellipse 60% 56% at 86% 92%, rgba(6, 59, 201, 0.16), transparent 64%),
+    radial-gradient(ellipse 56% 42% at 50% 44%, rgba(18, 116, 214, 0.08), transparent 72%);
+}
+
+.xt-auth-dots {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.095) 1px, transparent 1px);
+  background-size: 20px 20px;
+  mask-image: radial-gradient(ellipse 80% 78% at 50% 48%, #000 18%, transparent 88%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 78% at 50% 48%, #000 18%, transparent 88%);
+}
+
+.xt-auth-card {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.99) 0%,
+    rgba(250, 252, 255, 0.98) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 2px 4px rgba(15, 23, 42, 0.05),
+    0 14px 34px -12px rgba(6, 59, 201, 0.16),
+    0 28px 56px -24px rgba(15, 23, 42, 0.18);
+}
+
+.xt-brand-bar {
+  background: linear-gradient(
+    90deg,
+    var(--xt-sky) 0%,
+    var(--xt-cobalt) 52%,
+    var(--xt-royal) 100%
+  );
+}
+
+.xt-brand-btn {
+  background: linear-gradient(
+    135deg,
+    #1274d6 0%,
+    #0f6cbd 48%,
+    #0945bf 100%
+  );
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 1px 2px rgba(6, 59, 201, 0.35),
+    0 8px 20px -8px rgba(18, 116, 214, 0.55);
+  transition: filter 160ms ease, transform 120ms ease, box-shadow 160ms ease;
+}
+
+.xt-brand-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 2px 4px rgba(6, 59, 201, 0.35),
+    0 10px 24px -8px rgba(6, 59, 201, 0.55);
+}
+
+.xt-brand-btn:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.xt-brand-icon-crop {
+  clip-path: inset(0 3% 0 0);
+}
+
+.xt-console-canvas {
+  background-color: #e9eef4;
+}
+
+.xt-console-panel {
+  background-color: #ffffff;
+  border: 1px solid #cfd8e3;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.xt-console-header {
+  background-color: #ffffff;
+  border-bottom: 1px solid #cfd8e3;
+}
+
+.xt-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.xt-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes xt-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.xt-auth-enter {
+  animation: xt-card-enter 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}

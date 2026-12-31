@@ -3,3 +3,26 @@
 @import "@xectec/ui/styles/theme-classes.css";
 
 @source "../../../../packages/ui/src";
+
+.xt-admin-canvas {
+  background-color: #e9eef4;
+}
+
+.xt-admin-panel {
+  background-color: #ffffff;
+  border: 1px solid #cfd8e3;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.xt-brand-icon-crop {
+  clip-path: inset(0 3% 0 0);
+}
+
+.xt-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.xt-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

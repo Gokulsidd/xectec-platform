@@ -8,6 +8,7 @@ export interface OtpInputBoxesProps {
   onChange: (next: string) => void;
   disabled?: boolean;
   hasError?: boolean;
+  size?: "md" | "sm";
 }
 
 export function OtpInputBoxes({
@@ -15,6 +16,7 @@ export function OtpInputBoxes({
   onChange,
   disabled = false,
   hasError = false,
+  size = "md",
 }: OtpInputBoxesProps) {
   const inputRefs = React.useRef<Array<HTMLInputElement | null>>([]);
   const digits = Array.from({ length: 6 }, (_, i) => value[i] ?? "");
@@ -57,7 +59,11 @@ export function OtpInputBoxes({
   };
 
   return (
-    <div className="flex items-center gap-2" role="group" aria-label="6-digit verification code">
+    <div
+      className={cn("flex items-center", size === "sm" ? "gap-1 sm:gap-1.5" : "gap-2")}
+      role="group"
+      aria-label="6-digit verification code"
+    >
       {digits.map((digit, index) => (
         <input
           key={index}
@@ -76,10 +82,13 @@ export function OtpInputBoxes({
           onKeyDown={(e) => handleKeyDown(index, e)}
           onFocus={(e) => e.currentTarget.select()}
           className={cn(
-            "h-11 w-11 rounded-md border bg-white text-center font-mono text-lg font-bold text-[var(--xt-ink)] tabular-nums transition-colors",
+            "rounded-md border bg-white text-center font-mono font-semibold text-[var(--xt-ink)] tabular-nums transition-colors",
+            size === "sm"
+              ? "h-10 w-8.5 text-[14.5px] sm:w-10"
+              : "h-11 w-11 text-lg font-bold",
             hasError
               ? "border-[var(--xt-danger)] bg-[var(--xt-danger-soft)]/30"
-              : "border-[var(--xt-border-strong)] focus:border-[var(--xt-brand)]"
+              : "border-[var(--xt-border-strong)] focus:border-[var(--xt-cobalt)]"
           )}
         />
       ))}

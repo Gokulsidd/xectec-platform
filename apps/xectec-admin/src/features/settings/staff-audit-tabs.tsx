@@ -35,6 +35,7 @@ import {
   toast,
 } from "@xectec/ui";
 import { isSuperAdmin, type AdminRole } from "@/config/route-manifest";
+import { ActionTooltip } from "@/components/shell/action-tooltip";
 import { getAdminErrorMessage } from "@/lib/admin-error";
 import { formatDateTime } from "@/lib/format";
 import { adminQueryKeys } from "@/lib/query-keys";
@@ -164,37 +165,50 @@ export function StaffRbacTab() {
         skeletonColumns={5}
         skeletonRows={4}
       >
-        <Table>
+        <Table className="text-[12px]">
           <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Last Login</TableHead>
+            <TableRow className="bg-[#f8fafc] hover:bg-[#f8fafc]">
+              <TableHead className="h-8 whitespace-nowrap px-3">Name</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Email</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Role</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Status</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-3 text-right">Last Login</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {staff.map((member) => (
-              <TableRow key={member.id}>
-                <TableCell className="text-xs font-semibold text-[var(--xt-ink)]">
+              <TableRow key={member.id} className="hover:bg-[#f8fafc]">
+                <TableCell className="whitespace-nowrap px-3 py-2 font-semibold text-[#0f172a]">
                   {member.fullName}
                 </TableCell>
-                <TableCell className="font-mono text-xs">{member.email}</TableCell>
-                <TableCell>
-                  <Badge variant={member.role === "super_admin" ? "brand" : "neutral"}>
+                <TableCell className="whitespace-nowrap px-2.5 py-2 font-mono text-[11.5px] text-[#334155]">
+                  {member.email}
+                </TableCell>
+                <TableCell className="whitespace-nowrap px-2.5 py-2">
+                  <Badge
+                    variant={member.role === "super_admin" ? "brand" : "neutral"}
+                    className="px-1.5 py-0 text-[10.5px]"
+                  >
                     {ROLE_LABELS[member.role] ?? member.role}
                   </Badge>
                 </TableCell>
-                <TableCell>
-                  <StatusBadge status={member.isActive ? "active" : "suspended"} />
-                  <p className="mt-1 text-[11px] text-[var(--xt-ink-secondary)]">
-                    {member.isActive
-                      ? "Active operator — Ops Console login enabled"
-                      : "Account suspended — Ops Console access revoked"}
-                  </p>
+                <TableCell className="whitespace-nowrap px-2.5 py-2">
+                  <ActionTooltip
+                    label={
+                      member.isActive
+                        ? "Active operator — Ops Console login enabled"
+                        : "Suspended — Ops Console access revoked"
+                    }
+                  >
+                    <span className="inline-flex">
+                      <StatusBadge
+                        status={member.isActive ? "active" : "suspended"}
+                        className="px-2 py-0.5 text-[10.5px]"
+                      />
+                    </span>
+                  </ActionTooltip>
                 </TableCell>
-                <TableCell className="text-xs text-[var(--xt-ink-secondary)]">
+                <TableCell className="whitespace-nowrap px-3 py-2 text-right font-mono text-[11px] tabular-nums text-[#475569]">
                   {formatDateTime(member.lastLoginAt)}
                 </TableCell>
               </TableRow>
@@ -344,14 +358,15 @@ export function AuditLogTab() {
         skeletonColumns={5}
         skeletonRows={6}
       >
-        <Table>
+        <Table className="text-[12px]">
           <TableHeader>
-            <TableRow>
-              <TableHead className="w-8" />
-              <TableHead>Timestamp</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>Actor / Target</TableHead>
-              <TableHead>Reason</TableHead>
+            <TableRow className="bg-[#f8fafc] hover:bg-[#f8fafc]">
+              <TableHead className="h-8 w-8 px-2" />
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Timestamp</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Action</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Actor</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Target</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-3">Reason</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -360,71 +375,69 @@ export function AuditLogTab() {
               const hasDiff = Boolean(item.beforeJson || item.afterJson);
               return (
                 <React.Fragment key={item.id}>
-                  <TableRow>
-                    <TableCell>
+                  <TableRow className="hover:bg-[#f8fafc]">
+                    <TableCell className="px-2 py-1.5">
                       {hasDiff && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedId(isExpanded ? null : item.id)
-                          }
-                          aria-label={
-                            isExpanded ? "Collapse JSON diff" : "Expand JSON diff"
-                          }
-                          className="rounded p-1 text-[var(--xt-ink-muted)] hover:bg-[var(--xt-surface-subtle)] hover:text-[var(--xt-ink)]"
-                        >
-                          {isExpanded ? (
-                            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                        </button>
+                        <ActionTooltip label={isExpanded ? "Hide diff" : "Inspect before/after JSON"}>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                            aria-label={isExpanded ? "Collapse JSON diff" : "Expand JSON diff"}
+                            className="rounded p-1 text-[#64748b] hover:bg-[#e2e8f0] hover:text-[#0f172a]"
+                          >
+                            {isExpanded ? (
+                              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        </ActionTooltip>
                       )}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap font-mono text-[11.5px] text-[var(--xt-ink-secondary)]">
+                    <TableCell className="whitespace-nowrap px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[#475569]">
                       {formatDateTime(item.createdAt)}
                     </TableCell>
-                    <TableCell>
-                      <Badge variant="neutral" className="font-mono text-[11px]">
+                    <TableCell className="whitespace-nowrap px-2.5 py-1.5">
+                      <Badge variant="neutral" className="px-1.5 py-0 font-mono text-[10.5px]">
                         {item.action}
                       </Badge>
                     </TableCell>
-                    <TableCell>
-                      <div className="space-y-1">
-                        <p className="text-xs text-[var(--xt-ink)]">
-                          <span className="font-semibold">{item.actorType}</span>{" "}
-                          <span className="font-mono text-[11px] text-[var(--xt-ink-muted)]">
-                            {item.actorId.slice(0, 12)}
-                          </span>
-                        </p>
-                        <div className="flex items-center gap-1.5 text-[11px] text-[var(--xt-ink-muted)]">
-                          <span>{item.targetType}</span>
-                          <CopyChip
-                            value={item.targetId}
-                            label={`${item.targetId.slice(0, 12)}...`}
-                          />
-                        </div>
+                    <TableCell className="whitespace-nowrap px-2.5 py-1.5 text-[11.5px]">
+                      <span className="font-semibold text-[#0f172a]">{item.actorType}</span>{" "}
+                      <span className="font-mono text-[10.5px] text-[#64748b]">
+                        {item.actorId.slice(0, 8)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap px-2.5 py-1.5 text-[11.5px]">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[#475569]">{item.targetType}</span>
+                        <CopyChip value={item.targetId} label={item.targetId.slice(0, 8)} />
                       </div>
                     </TableCell>
-                    <TableCell className="max-w-sm text-xs text-[var(--xt-ink-secondary)]">
-                      {item.reason || "—"}
+                    <TableCell className="max-w-[260px] px-3 py-1.5">
+                      <span
+                        className="block truncate text-[11.5px] text-[#475569]"
+                        title={item.reason || undefined}
+                      >
+                        {item.reason || "—"}
+                      </span>
                     </TableCell>
                   </TableRow>
                   {isExpanded && hasDiff && (
-                    <TableRow className="bg-[var(--xt-surface-subtle)]/70">
-                      <TableCell colSpan={5} className="p-4">
+                    <TableRow className="bg-[#f4f6f9]">
+                      <TableCell colSpan={6} className="p-3.5">
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                           <div>
-                            <p className="xt-label-micro mb-1">Before Snapshot</p>
-                            <pre className="max-h-56 overflow-auto rounded-[var(--xt-radius-sm)] border border-[var(--xt-border)] bg-[var(--xt-surface)] p-2.5 font-mono text-[11px] text-[var(--xt-ink-secondary)]">
+                            <p className="xt-label-micro mb-1">Before</p>
+                            <pre className="max-h-56 overflow-auto rounded-md border border-[#d8e0ea] bg-white p-2.5 font-mono text-[11px] text-[#475569]">
                               {item.beforeJson
                                 ? JSON.stringify(item.beforeJson, null, 2)
                                 : "null"}
                             </pre>
                           </div>
                           <div>
-                            <p className="xt-label-micro mb-1">After Snapshot</p>
-                            <pre className="max-h-56 overflow-auto rounded-[var(--xt-radius-sm)] border border-[var(--xt-border)] bg-[var(--xt-surface)] p-2.5 font-mono text-[11px] text-[var(--xt-ink)]">
+                            <p className="xt-label-micro mb-1">After</p>
+                            <pre className="max-h-56 overflow-auto rounded-md border border-[#d8e0ea] bg-white p-2.5 font-mono text-[11px] text-[#0f172a]">
                               {item.afterJson
                                 ? JSON.stringify(item.afterJson, null, 2)
                                 : "null"}

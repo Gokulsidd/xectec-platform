@@ -11,12 +11,10 @@ __pycache__/
 .env
 .env.local
 .env.prod
-.env.iis
 .env.*.local
 uploads/
 logs/
 dist/
-iisnode/
 *.zip
 *.log
 *.sqlite3

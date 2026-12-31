@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import APIRouter, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from xectec_cp.core.config import get_settings
-from xectec_cp.core.db import utcnow
+from xectec_cp.core.db import get_session_factory, utcnow
 from xectec_cp.core.errors import register_exception_handlers
 from xectec_cp.core.observability import RequestContextMiddleware
 from xectec_cp.modules.app_nodes.router import router as app_nodes_router
@@ -22,6 +23,7 @@ from xectec_cp.modules.governance.router import (
 )
 from xectec_cp.modules.governance.router import router as governance_router
 from xectec_cp.modules.identity.router import admin_auth_router, customer_auth_router
+from xectec_cp.modules.subscriptions.lifecycle import run_subscription_lifecycle_sweep
 from xectec_cp.modules.subscriptions.router import (
     admin_subscriptions_router,
     sales_router,
@@ -34,22 +36,50 @@ from xectec_cp.modules.tenants.router import (
 from xectec_cp.modules.workspace_bridge.router import router as outbox_router
 from xectec_cp.modules.workspace_bridge.service import outbox_relay_worker_loop
 
+logger = logging.getLogger("xectec_cp.lifecycle")
+
+
+async def _lifecycle_sweep_loop(interval_seconds: float = 300.0) -> None:
+    """Periodic background sweep for trial expiration, grace periods, and overrides."""
+    factory = get_session_factory()
+    logger.info("Lifecycle background sweep started (interval=%ss)", interval_seconds)
+    try:
+        while True:
+            try:
+                async with factory() as db:
+                    sweep = await run_subscription_lifecycle_sweep(db)
+                    if any(sweep.values()):
+                        logger.info("Lifecycle sweep transitions: %s", sweep)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Unhandled error in lifecycle sweep cycle")
+            await asyncio.sleep(interval_seconds)
+    except asyncio.CancelledError:
+        logger.info("Lifecycle background sweep stopped")
+        raise
+
 
 def create_app() -> FastAPI:
     settings = get_settings()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        relay_task: asyncio.Task[None] | None = None
+        bg_tasks: list[asyncio.Task[None]] = []
         if settings.app_env != "test":
-            relay_task = asyncio.create_task(outbox_relay_worker_loop(poll_interval_seconds=3.0))
+            bg_tasks.append(
+                asyncio.create_task(outbox_relay_worker_loop(poll_interval_seconds=3.0))
+            )
+            bg_tasks.append(
+                asyncio.create_task(_lifecycle_sweep_loop(interval_seconds=300.0))
+            )
         try:
             yield
         finally:
-            if relay_task is not None:
-                relay_task.cancel()
+            for task in bg_tasks:
+                task.cancel()
                 with suppress(asyncio.CancelledError):
-                    await relay_task
+                    await task
 
     app = FastAPI(
         title="XecTec EWS Control Plane API",

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   CheckCircle2,
   Download,
   Eye,
@@ -33,7 +32,6 @@ import {
   FilterToolbar,
   FormField,
   Input,
-  PageHeader,
   Select,
   SelectContent,
   SelectItem,
@@ -50,6 +48,8 @@ import {
   cn,
   toast,
 } from "@xectec/ui";
+import { ActionTooltip } from "@/components/shell/action-tooltip";
+import { AdminPageBar } from "@/components/shell/admin-page-bar";
 import { canPerformFinanceMutation } from "@/config/route-manifest";
 import { getAdminErrorMessage } from "@/lib/admin-error";
 import { formatMinor, formatShortDate } from "@/lib/format";
@@ -61,10 +61,10 @@ import {
 import { useAdminAuthStore } from "@/store/admin-auth-store";
 
 const INVOICE_FILTERS = [
-  { value: "all", label: "All Entries" },
+  { value: "all", label: "All" },
   { value: "pending", label: "Pending" },
-  { value: "partially_paid", label: "Partially Paid" },
-  { value: "paid", label: "Paid / Settled" },
+  { value: "partially_paid", label: "Partial" },
+  { value: "paid", label: "Paid" },
   { value: "overdue", label: "Overdue" },
   { value: "cancelled", label: "Cancelled" },
 ];
@@ -324,53 +324,60 @@ export function PaymentsQueueView() {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Manual Billing & Settlement"
-        title="Payments & Invoices"
-        subtitle="Enter external invoice details with attached invoice image/PDF as Pending, then update to Paid / Settled after manual confirmation to automatically activate the customer's paid subscription."
+    <div className="space-y-3">
+      <AdminPageBar
+        title="Payments"
+        meta={
+          <span className="rounded border border-[#d8e0ea] bg-white px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#475569] tabular-nums">
+            {filteredInvoices.length}
+          </span>
+        }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/">
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                Action Queue
-              </Link>
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void invoicesQuery.refetch()}
-              disabled={invoicesQuery.isFetching}
-            >
-              <RefreshCw
-                className={cn(
-                  "h-3.5 w-3.5",
-                  invoicesQuery.isFetching && "animate-spin"
-                )}
-                aria-hidden="true"
-              />
-              Refresh
-            </Button>
-            {canManageBilling && (
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                New Invoice &amp; Payment Entry
+          <>
+            <ActionTooltip label="Refresh invoice entries">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-7.5 w-7.5 p-0"
+                onClick={() => void invoicesQuery.refetch()}
+                disabled={invoicesQuery.isFetching}
+                aria-label="Refresh invoices"
+              >
+                <RefreshCw
+                  className={cn(
+                    "h-3.5 w-3.5",
+                    invoicesQuery.isFetching && "animate-spin"
+                  )}
+                  aria-hidden="true"
+                />
               </Button>
+            </ActionTooltip>
+            {canManageBilling && (
+              <ActionTooltip label="Create manual invoice entry and attach PDF/image">
+                <Button
+                  size="sm"
+                  className="h-7.5 px-2.5 text-[12px]"
+                  onClick={() => setCreateOpen(true)}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  New Invoice
+                </Button>
+              </ActionTooltip>
             )}
-          </div>
+          </>
         }
       />
 
       <DataTableFrame
+        className="border-[#cfd8e3] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
         isLoading={invoicesQuery.isLoading}
         error={
           invoicesQuery.isError ? getAdminErrorMessage(invoicesQuery.error) : null
         }
         onRetry={() => void invoicesQuery.refetch()}
         isEmpty={filteredInvoices.length === 0}
-        emptyTitle="No invoice entries found"
-        emptyDescription="Click 'New Invoice & Payment Entry' to record an invoice with its attached image/PDF as Pending."
+        emptyTitle="No invoices found"
+        emptyDescription="Create a new invoice entry or adjust your filters."
         onResetFilters={() => {
           setStatusFilter("all");
           setSearch("");
@@ -380,170 +387,217 @@ export function PaymentsQueueView() {
           <FilterToolbar
             search={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Search invoice #, customer, email, phone, or bank ref..."
+            searchPlaceholder="Search invoice #, customer, email, or ref..."
             filters={INVOICE_FILTERS}
             activeFilter={statusFilter}
             onFilterChange={setStatusFilter}
           />
         }
       >
-        <Table>
+        <Table className="text-[12px]">
           <TableHeader>
-            <TableRow>
-              <TableHead>Invoice # &amp; Date</TableHead>
-              <TableHead>Customer &amp; Plan</TableHead>
-              <TableHead>Amount / Paid</TableHead>
-              <TableHead>Attachment</TableHead>
-              <TableHead>Payment Details</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Action</TableHead>
+            <TableRow className="bg-[#f8fafc] hover:bg-[#f8fafc]">
+              <TableHead className="h-8 whitespace-nowrap px-3">Invoice</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Customer</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Plan</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5 text-right">Total</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5 text-right">Paid</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Due</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">File</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Payment</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Status</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-3 text-right">Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredInvoices.map((inv) => {
               const isPaid = inv.status === "paid";
               return (
-                <TableRow key={inv.id}>
-                  <TableCell>
-                    <CopyChip value={inv.invoiceNumber} />
-                    <div className="mt-1 font-mono text-[11px] text-[var(--xt-ink-muted)]">
-                      {inv.invoiceDate ? `Issued ${inv.invoiceDate}` : formatShortDate(inv.createdAt)}
-                    </div>
-                    <div className="font-mono text-[11px] text-[var(--xt-ink-muted)]">
-                      Due {formatShortDate(inv.dueAt)}
+                <TableRow key={inv.id} className="hover:bg-[#f8fafc]">
+                  {/* Invoice */}
+                  <TableCell className="whitespace-nowrap px-3 py-2">
+                    <div className="flex flex-col items-start gap-0.5">
+                      <CopyChip value={inv.invoiceNumber} />
+                      <span className="font-mono text-[10px] text-[#64748b]">
+                        {inv.invoiceDate || formatShortDate(inv.createdAt)}
+                      </span>
                     </div>
                   </TableCell>
 
-                  <TableCell>
+                  {/* Customer */}
+                  <TableCell className="max-w-[180px] px-2.5 py-2">
                     <Link
                       href={`/customers/${inv.workspaceId}`}
-                      className="font-semibold text-[var(--xt-ink)] hover:text-[var(--xt-brand)] hover:underline"
+                      className="block truncate font-semibold text-[#0f172a] hover:text-[#0f6cbd] hover:underline"
+                      title={inv.organizationName}
                     >
                       {inv.organizationName}
                     </Link>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--xt-ink-muted)]">
-                      <Badge variant="neutral" className="capitalize">
+                    {inv.ownerEmail && (
+                      <span
+                        className="block truncate font-mono text-[10px] text-[#64748b]"
+                        title={inv.ownerEmail}
+                      >
+                        {inv.ownerEmail}
+                      </span>
+                    )}
+                  </TableCell>
+
+                  {/* Plan */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2">
+                    <div className="flex items-center gap-1">
+                      <Badge variant="neutral" className="px-1.5 py-0 text-[10.5px] capitalize">
                         {inv.planCode}
                       </Badge>
-                      <span>
-                        {inv.seatCount} seats · {inv.billingCycle}
+                      <span className="font-mono text-[10px] text-[#64748b]">
+                        {inv.seatCount}s/{inv.billingCycle === "monthly" ? "mo" : "yr"}
                       </span>
                     </div>
-                    {inv.ownerEmail && (
-                      <div className="mt-0.5 font-mono text-[11px] text-[var(--xt-ink-muted)]">
-                        {inv.ownerEmail}
-                      </div>
-                    )}
                   </TableCell>
 
-                  <TableCell className="font-mono text-xs tabular-nums">
-                    <div className="font-semibold text-[var(--xt-ink)]">
-                      {formatMinor(inv.totalMinor, inv.currencyCode)}
-                    </div>
-                    <div className="text-[11px] text-[var(--xt-ink-muted)]">
-                      {inv.taxName} {(inv.taxRateBps / 100).toFixed(0)}% incl.
-                    </div>
-                    {inv.amountPaidMinor > 0 && (
-                      <div className="text-[11px] font-medium text-[var(--xt-success)]">
-                        Paid: {formatMinor(inv.amountPaidMinor, inv.currencyCode)}
-                      </div>
-                    )}
+                  {/* Total */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2 text-right font-mono tabular-nums">
+                    <ActionTooltip label={`${inv.taxName} ${(inv.taxRateBps / 100).toFixed(0)}% included`}>
+                      <span className="font-semibold text-[#0f172a]">
+                        {formatMinor(inv.totalMinor, inv.currencyCode)}
+                      </span>
+                    </ActionTooltip>
                   </TableCell>
 
-                  <TableCell>
+                  {/* Paid */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2 text-right font-mono tabular-nums">
+                    <span
+                      className={
+                        inv.amountPaidMinor > 0
+                          ? "font-medium text-[#107c10]"
+                          : "text-[#94a3b8]"
+                      }
+                    >
+                      {inv.amountPaidMinor > 0
+                        ? formatMinor(inv.amountPaidMinor, inv.currencyCode)
+                        : "—"}
+                    </span>
+                  </TableCell>
+
+                  {/* Due */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px] tabular-nums text-[#475569]">
+                    {formatShortDate(inv.dueAt)}
+                  </TableCell>
+
+                  {/* File */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2">
                     {inv.hasAttachment ? (
                       <div className="flex items-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() =>
-                            setPreviewDoc({
-                              title: `Invoice ${inv.invoiceNumber}`,
-                              subtitle: `${inv.organizationName} · ${inv.attachmentName ?? "Invoice file"}`,
-                              url: adminApi.getInvoiceAttachmentUrl(inv.id, false),
-                              downloadUrl: adminApi.getInvoiceAttachmentUrl(inv.id, true),
-                              isPdf: inv.attachmentMime === "application/pdf",
-                              filename: inv.attachmentName || `${inv.invoiceNumber}.png`,
-                            })
-                          }
-                        >
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          View
-                        </Button>
-                        <Button asChild size="icon" variant="ghost" title="Download invoice">
-                          <a
-                            href={adminApi.getInvoiceAttachmentUrl(inv.id, true)}
-                            download={inv.attachmentName || undefined}
+                        <ActionTooltip label="Preview attached invoice">
+                          <Button
+                            size="xs"
+                            variant="secondary"
+                            className="h-6.5 px-2 text-[11px]"
+                            onClick={() =>
+                              setPreviewDoc({
+                                title: `Invoice ${inv.invoiceNumber}`,
+                                subtitle: `${inv.organizationName} · ${inv.attachmentName ?? "Invoice file"}`,
+                                url: adminApi.getInvoiceAttachmentUrl(inv.id, false),
+                                downloadUrl: adminApi.getInvoiceAttachmentUrl(inv.id, true),
+                                isPdf: inv.attachmentMime === "application/pdf",
+                                filename: inv.attachmentName || `${inv.invoiceNumber}.png`,
+                              })
+                            }
                           >
-                            <Download className="h-3.5 w-3.5" />
-                          </a>
-                        </Button>
+                            <Eye className="h-3 w-3" aria-hidden="true" />
+                            View
+                          </Button>
+                        </ActionTooltip>
+                        <ActionTooltip label="Download invoice file">
+                          <Button
+                            asChild
+                            size="icon-sm"
+                            variant="ghost"
+                            className="h-6.5 w-6.5"
+                            aria-label={`Download ${inv.invoiceNumber}`}
+                          >
+                            <a
+                              href={adminApi.getInvoiceAttachmentUrl(inv.id, true)}
+                              download={inv.attachmentName || undefined}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </a>
+                          </Button>
+                        </ActionTooltip>
                       </div>
                     ) : (
-                      <span className="text-xs text-[var(--xt-ink-muted)]">None</span>
+                      <span className="text-[11px] text-[#94a3b8]">—</span>
                     )}
                   </TableCell>
 
-                  <TableCell className="max-w-[210px] text-xs">
-                    {inv.latestPaymentMethod && (
-                      <div className="capitalize font-medium text-[var(--xt-ink)]">
-                        {inv.latestPaymentMethod.replace(/_/g, " ")}
-                      </div>
-                    )}
-                    {inv.latestPaymentRef ? (
-                      <div className="mt-0.5 font-mono text-[11px] text-[var(--xt-ink-secondary)]">
-                        Ref: {inv.latestPaymentRef}
-                      </div>
+                  {/* Payment */}
+                  <TableCell className="max-w-[160px] px-2.5 py-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate font-mono text-[11px] text-[#334155]">
+                        {inv.latestPaymentRef ||
+                          (inv.latestPaymentMethod
+                            ? inv.latestPaymentMethod.replace(/_/g, " ")
+                            : "—")}
+                      </span>
+                      {inv.hasReceipt && inv.latestPaymentId && (
+                        <ActionTooltip label="View payment receipt">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewDoc({
+                                title: `Payment Receipt · ${inv.invoiceNumber}`,
+                                subtitle: inv.receiptName || "Payment receipt",
+                                url: adminApi.getPaymentReceiptUrl(inv.latestPaymentId!, false),
+                                downloadUrl: adminApi.getPaymentReceiptUrl(
+                                  inv.latestPaymentId!,
+                                  true
+                                ),
+                                isPdf: (inv.receiptName || "").toLowerCase().endsWith(".pdf"),
+                                filename: inv.receiptName || "receipt.png",
+                              })
+                            }
+                            aria-label="View payment receipt"
+                            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#d8e0ea] bg-[#f8fafc] text-[#0f6cbd] hover:bg-[#eff6ff]"
+                          >
+                            <FileImage className="h-3 w-3" />
+                          </button>
+                        </ActionTooltip>
+                      )}
+                    </div>
+                  </TableCell>
+
+                  {/* Status */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2">
+                    {inv.paidAt ? (
+                      <ActionTooltip label={`Settled ${formatShortDate(inv.paidAt)}`}>
+                        <span className="inline-flex">
+                          <StatusBadge status={inv.status} className="px-2 py-0.5 text-[10.5px]" />
+                        </span>
+                      </ActionTooltip>
                     ) : (
-                      <div className="text-[11px] text-[var(--xt-ink-muted)]">
-                        No ref recorded yet
-                      </div>
-                    )}
-                    {inv.hasReceipt && inv.latestPaymentId && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPreviewDoc({
-                            title: `Payment Receipt · ${inv.invoiceNumber}`,
-                            subtitle: inv.receiptName || "Payment receipt",
-                            url: adminApi.getPaymentReceiptUrl(inv.latestPaymentId!, false),
-                            downloadUrl: adminApi.getPaymentReceiptUrl(
-                              inv.latestPaymentId!,
-                              true
-                            ),
-                            isPdf: (inv.receiptName || "").toLowerCase().endsWith(".pdf"),
-                            filename: inv.receiptName || "receipt.png",
-                          })
-                        }
-                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--xt-brand)] hover:underline"
-                      >
-                        <FileImage className="h-3 w-3" />
-                        View receipt
-                      </button>
+                      <StatusBadge status={inv.status} className="px-2 py-0.5 text-[10.5px]" />
                     )}
                   </TableCell>
 
-                  <TableCell>
-                    <StatusBadge status={inv.status} />
-                    {inv.paidAt && (
-                      <div className="mt-1 font-mono text-[10.5px] text-[var(--xt-success)]">
-                        {formatShortDate(inv.paidAt)}
-                      </div>
-                    )}
-                  </TableCell>
-
-                  <TableCell className="text-right">
+                  {/* Action */}
+                  <TableCell className="whitespace-nowrap px-3 py-2 text-right">
                     {canManageBilling && !isPaid ? (
-                      <Button size="sm" onClick={() => setUpdatingInv(inv)}>
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Update Status
-                      </Button>
+                      <ActionTooltip label="Record payment ref, upload receipt, or settle invoice" side="left">
+                        <Button
+                          size="xs"
+                          className="h-7 px-2 text-[11.5px]"
+                          onClick={() => setUpdatingInv(inv)}
+                        >
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                          Update
+                        </Button>
+                      </ActionTooltip>
                     ) : isPaid ? (
-                      <span className="text-xs font-semibold text-[var(--xt-success)]">
+                      <span className="text-[11px] font-semibold text-[#107c10]">
                         Settled
                       </span>
                     ) : (
-                      <span className="text-xs text-[var(--xt-ink-muted)]">View-only</span>
+                      <span className="text-[11px] text-[#94a3b8]">View</span>
                     )}
                   </TableCell>
                 </TableRow>

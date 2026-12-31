@@ -6,9 +6,12 @@ Production-grade SaaS Registration, Onboarding, Subscription Control, Reference-
 
 ```text
 xectec-platform/
-├── docker-compose.yml              # Local dev infrastructure (PostgreSQL 16, Redis 7, Mailpit)
-├── docker-compose.prod.yml         # Full production stack (Postgres, Redis, Migrate, API, Worker, Portal, Admin + optional POC nodes)
+├── docker-compose.yml              # Local dev infrastructure (PostgreSQL 16, Mailpit)
+├── docker-compose.prod.yml         # Production stack (Postgres, Control Plane API, Portal, Admin + optional POC profile)
 ├── .env.prod.example               # Production environment template
+├── deploy/
+│   ├── DOCKER_DEPLOYMENT_GUIDE.md  # Linux Docker + host Nginx + Certbot runbook
+│   └── nginx/xectec.conf.example   # Host Nginx reverse proxy config for portal., admin., api. subdomains
 ├── package.json                    # npm workspaces orchestrating UI kit + all 3 Next.js apps
 ├── docs/
 │   └── DMS_BACKEND_INTEGRATION_GUIDE.md   # Complete wire-protocol handoff kit for the DMS / App Workspace team
@@ -19,19 +22,19 @@ xectec-platform/
 │   ├── xectec-admin/               # Next.js 15 TS (:3001) — Isolated Internal Ops, Finance (Maker-Checker), Inquiries & Settings Console
 │   └── xectec-workspace-poc/       # Next.js 15 TS (:3011 app1, :3012 app2) — Reference App Workspace (Ed25519, HMAC webhooks, 4-Gate tester, Embedded Settings)
 └── services/
-    └── xectec-control-plane/       # Python 3.12+ FastAPI Modular Monolith (:8000) + Alembic + Outbox/Lifecycle Worker
+    └── xectec-control-plane/       # Python 3.12+ FastAPI Modular Monolith (:8000) + Alembic + in-process Outbox/Lifecycle loops
 ```
 
 ---
 
 ## Local Development Quick Start
 
-### 1. Start Infrastructure (PostgreSQL 16, Redis 7, Mailpit)
+### 1. Start Infrastructure (PostgreSQL 16, Mailpit)
 ```powershell
 docker compose up -d
 ```
 
-### 2. Migrate, Seed & Boot Control Plane API (`:8000`) + Worker
+### 2. Migrate, Seed & Boot Control Plane API (`:8000`)
 ```powershell
 cd services/xectec-control-plane
 copy .env.example .env
@@ -39,11 +42,7 @@ copy .env.example .env
 .\.venv\Scripts\python.exe scripts\seed.py
 .\.venv\Scripts\uvicorn.exe xectec_cp.main:app --reload --port 8000
 ```
-In a second terminal, run the transactional Outbox & Lifecycle worker:
-```powershell
-cd services/xectec-control-plane
-.\.venv\Scripts\python.exe -m xectec_cp.worker
-```
+*(The API lifespan runs both the transactional Outbox webhook relay and the 5-minute subscription lifecycle sweep automatically.)*
 
 ### 3. Boot Frontends & Reference App Nodes
 ```powershell
@@ -76,31 +75,22 @@ npm run db:reset
 
 ---
 
-## Windows IIS Production Deployment (`deploy/iis/`)
-
-For single Windows Server deployment behind **IIS 10 + ARR 3.0 + URL Rewrite 2.1** with NSSM Windows Services, native PostgreSQL 16, optional Redis, authenticated SMTP, and local disk invoice/receipt attachment storage:
-
-1. Build and package the standalone release (excludes `xectec-workspace-poc`):
-   ```powershell
-   .\deploy\iis\build-iis-release.ps1 -OutputDir "C:\XecTec\release"
-   ```
-2. Follow [`deploy/iis/IIS_DEPLOYMENT_GUIDE.md`](./deploy/iis/IIS_DEPLOYMENT_GUIDE.md) to configure `.env`, register the 4 NSSM services (`install-services.ps1`), create the 3 hardened IIS sites (`install-iis-sites.ps1`), and bind HTTPS certificates.
-
----
-
 ## Docker Production Deployment (`docker-compose.prod.yml`)
 
-1. Generate strong 64-byte secrets and an asymmetric `Ed25519` signing keypair:
-   ```powershell
-   copy .env.prod.example .env.prod
-   services\xectec-control-plane\.venv\Scripts\python.exe services\xectec-control-plane\scripts\generate_prod_secrets.py
+Deploy all 4 core containers (`postgres`, `control-plane-api`, `portal`, `admin`) behind host **Nginx** on `xtportal.xectec.in`, `xtadmin.xectec.in`, and `xtadminapi.xectec.in` at root `/`:
+
+1. Copy `.env.prod.example` to `.env.prod` and generate strong 64-byte secrets + an `Ed25519` signing keypair:
+   ```bash
+   cp .env.prod.example .env.prod
+   docker run --rm -v "$(pwd)/services/xectec-control-plane/scripts:/scripts" python:3.12-slim \
+     sh -c "pip install -q cryptography && python /scripts/generate_prod_secrets.py"
    ```
-2. Paste generated secrets into `.env.prod` along with your Microsoft Entra `/common` Client ID, HTTPS origins, and SMTP host.
-3. Boot the entire production stack (automatically runs `alembic upgrade head` + idempotent catalog seed before starting API & Worker):
-   ```powershell
+2. Start the production stack (runs `alembic upgrade head` + idempotent catalog seed automatically on API boot):
+   ```bash
    docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
    ```
-   *(To also deploy the reference POC nodes for staging verification, append `--profile poc`.)*
+   *(To also run the reference POC workspace nodes, append `--profile poc`.)*
+3. Configure host Nginx using [`deploy/nginx/xectec.conf.example`](./deploy/nginx/xectec.conf.example) and follow [`deploy/DOCKER_DEPLOYMENT_GUIDE.md`](./deploy/DOCKER_DEPLOYMENT_GUIDE.md) for Certbot TLS, locking down starter admin accounts, updates, and backups.
 
 ---
 

@@ -1,5 +1,3 @@
-import { APP_BASE_PATH } from "@/lib/base-path";
-
 export type RouteAccess = "public" | "guest_only" | "protected";
 
 export interface RoutePolicy {
@@ -37,14 +35,6 @@ export function safeSameOriginPath(raw: string | null | undefined, fallback = "/
   const trimmed = raw.trim();
   if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
     return fallback;
-  }
-  // Avoid double-prefixing if caller passed a path that already includes APP_BASE_PATH
-  if (
-    APP_BASE_PATH &&
-    (trimmed === APP_BASE_PATH || trimmed.startsWith(`${APP_BASE_PATH}/`))
-  ) {
-    const stripped = trimmed.slice(APP_BASE_PATH.length);
-    return stripped || "/";
   }
   return trimmed;
 }

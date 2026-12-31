@@ -4,15 +4,8 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, UserPlus } from "lucide-react";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   ConfirmActionDialog,
   CopyChip,
   DataTableFrame,
@@ -95,7 +88,7 @@ export function TeamPanel({ workspaceId, canManageTeam }: TeamPanelProps) {
     mutationFn: (inviteId: string) => portalApi.revokeInvite(inviteId, workspaceId),
     onSuccess: () => {
       invalidateTeam();
-      toast.success("Invitation revoked and seat freed.");
+      toast.success("Invitation revoked");
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -105,7 +98,7 @@ export function TeamPanel({ workspaceId, canManageTeam }: TeamPanelProps) {
       portalApi.updateMember(membershipId, { role }, workspaceId),
     onSuccess: () => {
       invalidateTeam();
-      toast.success("Member role updated and synced to App Workspace.");
+      toast.success("Role updated");
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -115,7 +108,7 @@ export function TeamPanel({ workspaceId, canManageTeam }: TeamPanelProps) {
     onSuccess: () => {
       invalidateTeam();
       setMemberToRemove(null);
-      toast.success("Member removed and workspace access revoked.");
+      toast.success("Member removed");
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
@@ -140,187 +133,248 @@ export function TeamPanel({ workspaceId, canManageTeam }: TeamPanelProps) {
   const pendingInvites = (data?.invites ?? []).filter((i) => i.status === "pending");
 
   return (
-    <div className="space-y-5">
-      {/* Seat Allocation Summary */}
-      <Card>
-        <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
-          <div className="flex-1 max-w-md">
-            <UsageMeter
-              label="Licensed Seats (Active + Pending Invites)"
-              usedLabel={`${allocated} seats`}
-              limitLabel={`${limit} max`}
-              percent={seatPct}
-            />
-          </div>
-          {canManageTeam && (
-            <Button onClick={() => setInviteOpen(true)} disabled={allocated >= limit}>
-              <UserPlus className="h-4 w-4" aria-hidden="true" />
-              {allocated >= limit ? "Seat Limit Reached" : "Invite Teammate"}
-            </Button>
-          )}
-        </CardContent>
-      </Card>
+    <div className="space-y-3">
+      {/* Compact Seat Allocation Bar */}
+      <div className="xt-console-panel flex flex-col gap-3 rounded-lg px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="max-w-md flex-1">
+          <UsageMeter
+            label="Seats allocated"
+            usedLabel={`${allocated} used`}
+            limitLabel={`${limit} max`}
+            percent={seatPct}
+          />
+        </div>
+        {canManageTeam && (
+          <Button
+            size="sm"
+            className="h-8 shrink-0 self-start sm:self-auto"
+            onClick={() => setInviteOpen(true)}
+            disabled={allocated >= limit}
+          >
+            <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            {allocated >= limit ? "Seat limit reached" : "Invite"}
+          </Button>
+        )}
+      </div>
 
       {latestJoinUrl && (
-        <Alert variant="success">
-          <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <div>
-              <AlertTitle>Invitation Link Ready</AlertTitle>
-              <AlertDescription>
-                Share this one-time join URL with your teammate so they can verify their Microsoft account and enter the workspace.
-              </AlertDescription>
-            </div>
-            <CopyChip value={latestJoinUrl} label="Copy join link" />
-          </div>
-        </Alert>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#b7dfb9] border-l-2 border-l-[#107c10] bg-[#edf7ed] px-3.5 py-2 text-[12px] text-[#0f5132]">
+          <span>One-time invite link ready. Share it with your teammate.</span>
+          <CopyChip value={latestJoinUrl} label="Copy link" />
+        </div>
       )}
 
-      {/* Active Members Table */}
+      {/* Active Members */}
       <DataTableFrame
+        className="border-[#cfd8e3] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
         isLoading={membersQuery.isLoading}
         error={membersQuery.isError ? getErrorMessage(membersQuery.error) : null}
         onRetry={() => void membersQuery.refetch()}
         isEmpty={filteredMembers.length === 0}
-        emptyTitle="No matching team members"
-        emptyDescription="Clear your search filter or invite a new teammate."
+        emptyTitle="No matching members"
+        emptyDescription="Clear your search filter or invite a teammate."
         onResetFilters={search ? () => setSearch("") : undefined}
         toolbar={
           <FilterToolbar
             search={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Search members by name or email..."
+            searchPlaceholder="Search members..."
           />
         }
       >
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Member</TableHead>
-              <TableHead>Identity</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Joined</TableHead>
-              {canManageTeam && <TableHead className="text-right">Action</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredMembers.map((m) => (
-              <TableRow key={m.membershipId}>
-                <TableCell>
-                  <div className="font-semibold text-[var(--xt-ink)]">
+        {/* Mobile Stacked List (< md) */}
+        <div className="divide-y divide-[#e2e8f0] md:hidden">
+          {filteredMembers.map((m) => (
+            <div key={m.membershipId} className="space-y-2.5 bg-white p-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="truncate text-[13px] font-semibold text-[#0f172a]">
                     {m.fullName || m.email.split("@")[0]}
                   </div>
-                  <div className="font-mono text-xs text-[var(--xt-ink-muted)]">
+                  <div className="truncate font-mono text-[11px] text-[#64748b]">
                     {m.email}
                   </div>
-                </TableCell>
-                <TableCell>
+                </div>
+                <StatusBadge status={m.status} className="shrink-0" />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Badge variant={m.isMsVerified ? "success" : "neutral"}>
-                    {m.isMsVerified ? "Microsoft Linked" : "Email Only"}
+                    {m.isMsVerified ? "MS Linked" : "Email"}
                   </Badge>
-                </TableCell>
-                <TableCell>
+                  <span className="font-mono text-[11px] text-[#64748b]">
+                    {formatShortDate(m.joinedAt)}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
                   {canManageTeam && m.role !== "org_owner" ? (
-                    <Select
-                      value={m.role}
-                      onValueChange={(nextRole) =>
-                        updateMemberMutation.mutate({
-                          membershipId: m.membershipId,
-                          role: nextRole,
-                        })
-                      }
-                    >
-                      <SelectTrigger className="h-8 w-36 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="org_admin">Org Admin</SelectItem>
-                        <SelectItem value="member">Member</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Badge variant="info">{m.role.replace(/_/g, " ")}</Badge>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <StatusBadge status={m.status} />
-                </TableCell>
-                <TableCell className="font-mono text-xs text-[var(--xt-ink-secondary)]">
-                  {formatShortDate(m.joinedAt)}
-                </TableCell>
-                {canManageTeam && (
-                  <TableCell className="text-right">
-                    {m.role !== "org_owner" ? (
+                    <>
+                      <Select
+                        value={m.role}
+                        onValueChange={(nextRole) =>
+                          updateMemberMutation.mutate({
+                            membershipId: m.membershipId,
+                            role: nextRole,
+                          })
+                        }
+                      >
+                        <SelectTrigger className="h-7 w-28 text-[11.5px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="org_admin">Admin</SelectItem>
+                          <SelectItem value="member">Member</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <Button
                         variant="ghost"
                         size="icon-sm"
+                        className="h-7 w-7"
                         aria-label={`Remove ${m.email}`}
                         onClick={() => setMemberToRemove(m)}
                       >
-                        <Trash2 className="h-4 w-4 text-[var(--xt-danger)]" />
+                        <Trash2 className="h-3.5 w-3.5 text-[#c42b1c]" />
                       </Button>
-                    ) : (
-                      <span className="text-xs text-[var(--xt-ink-muted)]">Owner</span>
-                    )}
-                  </TableCell>
+                    </>
+                  ) : (
+                    <Badge variant="info">{m.role.replace(/_/g, " ")}</Badge>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Dense Table (md+) */}
+        <div className="hidden md:block">
+          <Table className="text-[12.5px]">
+            <TableHeader>
+              <TableRow className="bg-[#f8fafc] hover:bg-[#f8fafc]">
+                <TableHead className="h-9 px-3.5">Member</TableHead>
+                <TableHead className="h-9 px-3.5">Identity</TableHead>
+                <TableHead className="h-9 px-3.5">Role</TableHead>
+                <TableHead className="h-9 px-3.5">Status</TableHead>
+                <TableHead className="h-9 px-3.5">Joined</TableHead>
+                {canManageTeam && (
+                  <TableHead className="h-9 px-3.5 text-right">Action</TableHead>
                 )}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {filteredMembers.map((m) => (
+                <TableRow key={m.membershipId} className="hover:bg-[#f8fafc]">
+                  <TableCell className="px-3.5 py-2.5">
+                    <div className="font-semibold text-[#0f172a]">
+                      {m.fullName || m.email.split("@")[0]}
+                    </div>
+                    <div className="font-mono text-[11px] text-[#64748b]">
+                      {m.email}
+                    </div>
+                  </TableCell>
+                  <TableCell className="px-3.5 py-2.5">
+                    <Badge variant={m.isMsVerified ? "success" : "neutral"}>
+                      {m.isMsVerified ? "Microsoft Linked" : "Email Only"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="px-3.5 py-2.5">
+                    {canManageTeam && m.role !== "org_owner" ? (
+                      <Select
+                        value={m.role}
+                        onValueChange={(nextRole) =>
+                          updateMemberMutation.mutate({
+                            membershipId: m.membershipId,
+                            role: nextRole,
+                          })
+                        }
+                      >
+                        <SelectTrigger className="h-7 w-32 text-[12px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="org_admin">Org Admin</SelectItem>
+                          <SelectItem value="member">Member</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Badge variant="info">{m.role.replace(/_/g, " ")}</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="px-3.5 py-2.5">
+                    <StatusBadge status={m.status} />
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[11.5px] text-[#475569]">
+                    {formatShortDate(m.joinedAt)}
+                  </TableCell>
+                  {canManageTeam && (
+                    <TableCell className="px-3.5 py-2.5 text-right">
+                      {m.role !== "org_owner" ? (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="h-7 w-7"
+                          aria-label={`Remove ${m.email}`}
+                          onClick={() => setMemberToRemove(m)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-[#c42b1c]" />
+                        </Button>
+                      ) : (
+                        <span className="text-[11.5px] text-[#64748b]">Owner</span>
+                      )}
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </DataTableFrame>
 
       {/* Pending Invites */}
       {pendingInvites.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Pending Invitations ({pendingInvites.length})</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Expires</TableHead>
-                  {canManageTeam && <TableHead className="text-right">Action</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pendingInvites.map((inv) => (
-                  <TableRow key={inv.id}>
-                    <TableCell className="font-mono text-xs text-[var(--xt-ink)]">
-                      {inv.email}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="neutral">{inv.role}</Badge>
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-[var(--xt-ink-muted)]">
-                      {formatShortDate(inv.expiresAt)}
-                    </TableCell>
-                    {canManageTeam && (
-                      <TableCell className="text-right">
-                        <Button
-                          variant="danger-outline"
-                          size="xs"
-                          disabled={revokeInviteMutation.isPending}
-                          onClick={() => revokeInviteMutation.mutate(inv.id)}
-                        >
-                          Revoke
-                        </Button>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+        <div className="xt-console-panel overflow-hidden rounded-lg">
+          <div className="flex items-center justify-between border-b border-[#e2e8f0] bg-[#f8fafc] px-4 py-2">
+            <h3 className="font-heading text-[12.5px] font-bold text-[#0f172a]">
+              Pending Invitations
+            </h3>
+            <span className="font-mono text-[10.5px] font-medium text-[#64748b] tabular-nums">
+              {pendingInvites.length}
+            </span>
+          </div>
+
+          <div className="divide-y divide-[#eef2f6]">
+            {pendingInvites.map((inv) => (
+              <div
+                key={inv.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-[12px]"
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="truncate font-mono text-[#0f172a]">{inv.email}</span>
+                  <Badge variant="neutral">{inv.role}</Badge>
+                  <span className="font-mono text-[11px] text-[#64748b]">
+                    Exp {formatShortDate(inv.expiresAt)}
+                  </span>
+                </div>
+                {canManageTeam && (
+                  <Button
+                    variant="danger-outline"
+                    size="xs"
+                    disabled={revokeInviteMutation.isPending}
+                    onClick={() => revokeInviteMutation.mutate(inv.id)}
+                  >
+                    Revoke
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* Invite Teammate Dialog */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-        <DialogContent>
+        <DialogContent className="rounded-lg">
           <form
             noValidate
             onSubmit={(e) => {
@@ -334,19 +388,20 @@ export function TeamPanel({ workspaceId, canManageTeam }: TeamPanelProps) {
             className="space-y-4"
           >
             <DialogHeader>
-              <DialogTitle>Invite a Teammate</DialogTitle>
+              <DialogTitle>Invite teammate</DialogTitle>
               <DialogDescription>
-                Reserves 1 licensed seat and generates a tokenized join link. Teammates verify their Microsoft account and are synced straight to your App Workspace.
+                Reserves 1 seat and generates a one-time join link.
               </DialogDescription>
             </DialogHeader>
 
-            <FormField id="inv-email" label="Teammate email" required>
+            <FormField id="inv-email" label="Email" required>
               <Input
                 id="inv-email"
                 type="email"
-                placeholder="teacher@school.ac.th"
+                placeholder="colleague@organization.com"
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
+                className="h-9 text-[13px]"
               />
             </FormField>
 
@@ -356,20 +411,21 @@ export function TeamPanel({ workspaceId, canManageTeam }: TeamPanelProps) {
                 placeholder="Full name"
                 value={inviteName}
                 onChange={(e) => setInviteName(e.target.value)}
+                className="h-9 text-[13px]"
               />
             </FormField>
 
-            <FormField id="inv-role" label="Workspace role">
+            <FormField id="inv-role" label="Role">
               <Select
                 value={inviteRole}
                 onValueChange={(v) => setInviteRole(v as "org_admin" | "member")}
               >
-                <SelectTrigger id="inv-role">
+                <SelectTrigger id="inv-role" className="h-9 text-[13px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="member">Member (DMS end-user)</SelectItem>
-                  <SelectItem value="org_admin">Org Admin (Manages team &amp; billing)</SelectItem>
+                  <SelectItem value="member">Member</SelectItem>
+                  <SelectItem value="org_admin">Org Admin</SelectItem>
                 </SelectContent>
               </Select>
             </FormField>
@@ -378,13 +434,14 @@ export function TeamPanel({ workspaceId, canManageTeam }: TeamPanelProps) {
               <Button
                 type="button"
                 variant="secondary"
+                size="sm"
                 onClick={() => setInviteOpen(false)}
                 disabled={inviteMutation.isPending}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={inviteMutation.isPending}>
-                {inviteMutation.isPending ? "Creating invite..." : "Create Invite Link"}
+              <Button type="submit" size="sm" disabled={inviteMutation.isPending}>
+                {inviteMutation.isPending ? "Creating..." : "Create invite"}
               </Button>
             </DialogFooter>
           </form>
@@ -399,10 +456,10 @@ export function TeamPanel({ workspaceId, canManageTeam }: TeamPanelProps) {
         title="Remove team member?"
         description={
           memberToRemove
-            ? `Removing ${memberToRemove.email} immediately revokes their App Workspace session and frees 1 seat.`
+            ? `Removing ${memberToRemove.email} immediately revokes access and frees 1 seat.`
             : ""
         }
-        confirmLabel="Remove & Revoke Access"
+        confirmLabel="Remove"
         destructive
         isPending={removeMemberMutation.isPending}
         onConfirm={() => {

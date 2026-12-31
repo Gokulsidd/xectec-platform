@@ -6,6 +6,7 @@ import { WifiOff } from "lucide-react";
 import { TooltipProvider, XecTecToaster, toast } from "@xectec/ui";
 import { createPortalQueryClient } from "@/lib/query-client";
 import { portalQueryKeys } from "@/lib/query-keys";
+import { getRuntimeIdleTimeoutMs, loadRuntimeConfig } from "@/lib/runtime-config";
 import {
   broadcastSessionEvent,
   registerSessionCleanup,
@@ -14,8 +15,6 @@ import {
 } from "@/lib/session-sync";
 import { portalApi } from "@/services/domains/portal.api";
 import { usePortalAuthStore } from "@/store/portal-auth-store";
-
-const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes idle timeout
 
 function NetworkStatusBanner() {
   const [offline, setOffline] = React.useState(false);
@@ -49,6 +48,11 @@ function SessionHydrator({ children }: { children: React.ReactNode }) {
   const status = usePortalAuthStore((s) => s.status);
   const setAuthenticated = usePortalAuthStore((s) => s.setAuthenticated);
   const setUnauthenticated = usePortalAuthStore((s) => s.setUnauthenticated);
+
+  // Eagerly fetch runtime /config.json on mount (cache: no-store)
+  React.useEffect(() => {
+    void loadRuntimeConfig();
+  }, []);
 
   // Register TanStack Query cache purge on logout without circular imports
   React.useEffect(() => {
@@ -88,18 +92,19 @@ function SessionHydrator({ children }: { children: React.ReactNode }) {
   // Idle session timeout when authenticated
   React.useEffect(() => {
     if (status !== "authenticated") return;
-    let timer = window.setTimeout(handleIdleExpire, IDLE_TIMEOUT_MS);
+    const timeoutMs = getRuntimeIdleTimeoutMs(30);
+    let timer = window.setTimeout(handleIdleExpire, timeoutMs);
 
     function handleIdleExpire() {
       void portalApi.logout().catch(() => {});
       runAllSessionCleanups();
       broadcastSessionEvent("SESSION_EXPIRED");
-      toast.info("Signed out after 30 minutes of inactivity.");
+      toast.info("Signed out after inactivity.");
     }
 
     const resetTimer = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(handleIdleExpire, IDLE_TIMEOUT_MS);
+      timer = window.setTimeout(handleIdleExpire, timeoutMs);
     };
 
     const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;

@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
-  ArrowLeft,
   CreditCard,
   LogOut,
   PanelLeftClose,
@@ -27,18 +26,15 @@ import {
   DialogTitle,
   Input,
   Skeleton,
-  XecTecLogo,
   cn,
   toast,
 } from "@xectec/ui";
 import { getAdminRoutePolicy } from "@/config/route-manifest";
-import {
-  broadcastAdminSessionEvent,
-  runAdminCleanups,
-} from "@/lib/admin-session-sync";
+import { broadcastAdminSessionEvent, runAdminCleanups } from "@/lib/admin-session-sync";
 import { adminQueryKeys } from "@/lib/query-keys";
 import { adminApi } from "@/services/domains/admin.api";
 import { useAdminAuthStore } from "@/store/admin-auth-store";
+import { ActionTooltip } from "./action-tooltip";
 
 interface NavItem {
   href: string;
@@ -51,24 +47,24 @@ const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Action Queue", icon: Activity },
   {
     href: "/customers",
-    label: "Customers & Plans",
+    label: "Customers",
     icon: Users,
     badgeKey: "queuedRegistrations",
   },
   {
     href: "/payments",
-    label: "Payments & Invoices",
+    label: "Payments",
     icon: CreditCard,
     badgeKey: "pendingInvoices",
   },
   {
     href: "/activity",
-    label: "Live API Activity",
+    label: "API Activity",
     icon: Terminal,
   },
   {
     href: "/settings",
-    label: "Nodes, Catalog & Audit",
+    label: "Settings",
     icon: Settings,
     badgeKey: "failedOutboxEvents",
   },
@@ -96,14 +92,12 @@ export function AdminShellGuard({ children }: { children: React.ReactNode }) {
     staleTime: 20_000,
   });
 
-  // Redirect unauthenticated users to /login on protected routes
   React.useEffect(() => {
     if (!policy.isPublic && status === "unauthenticated") {
       router.replace("/login");
     }
   }, [policy.isPublic, status, router]);
 
-  // Keyboard shortcuts: Cmd/Ctrl+K for quick jump, `[` to toggle sidebar
   React.useEffect(() => {
     if (policy.isPublic || status !== "authenticated") return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -138,35 +132,33 @@ export function AdminShellGuard({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  // Fail-closed loading state
   if (status !== "authenticated" || !admin) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[var(--xt-surface-subtle)] p-6">
-        <div className="w-full max-w-md space-y-4">
-          <Skeleton className="h-8 w-44" />
-          <Skeleton className="h-32 w-full" />
+      <div className="xt-admin-canvas flex h-screen items-center justify-center p-6">
+        <div className="w-full max-w-md space-y-3">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-28 w-full" />
         </div>
       </div>
     );
   }
 
-  // Explicit 403 Access Denied view if role disallowed
   if (policy.allowedRoles && !policy.allowedRoles.includes(admin.role)) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[var(--xt-surface-subtle)] p-6">
-        <div className="xt-surface-card max-w-md p-6 text-center">
-          <ShieldAlert className="mx-auto h-9 w-9 text-[var(--xt-danger)]" />
-          <h1 className="mt-3 font-heading text-lg font-bold text-[var(--xt-ink)]">
+      <div className="xt-admin-canvas flex h-screen items-center justify-center p-6">
+        <div className="xt-admin-panel max-w-md rounded-lg p-6 text-center">
+          <ShieldAlert className="mx-auto h-8 w-8 text-[#c42b1c]" />
+          <h1 className="mt-3 font-heading text-base font-bold text-[#0f172a]">
             403 · Access Denied
           </h1>
-          <p className="mt-1.5 text-xs text-[var(--xt-ink-secondary)]">
-            Your role (<span className="font-mono">{admin.role}</span>) does not have access to this page.
+          <p className="mt-1 text-xs text-[#475569]">
+            Role <span className="font-mono">{admin.role}</span> cannot access this page.
           </p>
-          <div className="mt-5 flex justify-center gap-2">
-            <Button variant="secondary" onClick={() => router.push("/")}>
-              Back to Action Queue
+          <div className="mt-4 flex justify-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => router.push("/")}>
+              Action Queue
             </Button>
-            <Button variant="danger-outline" onClick={handleSignOut}>
+            <Button size="sm" variant="danger-outline" onClick={handleSignOut}>
               Sign out
             </Button>
           </div>
@@ -181,70 +173,74 @@ export function AdminShellGuard({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[var(--xt-surface-subtle)]">
-      {/* Collapsible Fluent-2 Sidebar Rail */}
+    <div className="xt-admin-canvas flex h-screen w-full overflow-hidden">
+      {/* Compact Collapsible Sidebar Rail */}
       <aside
         className={cn(
-          "flex h-full shrink-0 flex-col border-r border-[var(--xt-border)] bg-white transition-[width] duration-150",
-          collapsed ? "w-16" : "w-60"
+          "flex h-full shrink-0 flex-col border-r border-[#cfd8e3] bg-white transition-[width] duration-150",
+          collapsed ? "w-14" : "w-56"
         )}
       >
-        <div className="flex h-14 items-center justify-between border-b border-[var(--xt-border)] px-3.5">
-          <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
-            <XecTecLogo className="h-7 w-7 shrink-0" />
+        <div className="flex h-11 items-center justify-between border-b border-[#cfd8e3] px-2.5">
+          <Link href="/" className="flex min-w-0 items-center gap-2 overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/xectec-icon.png"
+              alt="XecTec"
+              width={148}
+              height={142}
+              className="xt-brand-icon-crop h-5 w-5 shrink-0 object-contain"
+            />
             {!collapsed && (
-              <div className="min-w-0">
-                <div className="truncate font-heading text-[15px] font-bold tracking-[-0.02em] text-[var(--xt-ink)]">
-                  XecTec Ops
-                </div>
-                <div className="truncate font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--xt-ink-muted)]">
-                  Control Plane
-                </div>
-              </div>
+              <span className="truncate font-heading text-[14px] font-bold tracking-[-0.02em] text-[#0f172a]">
+                XecTec Ops
+              </span>
             )}
           </Link>
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            title="Toggle sidebar ([)"
-            aria-label="Toggle sidebar"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--xt-ink-muted)] hover:bg-[var(--xt-surface-subtle)] hover:text-[var(--xt-ink)]"
+          <ActionTooltip
+            label={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
+            side="right"
           >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label="Toggle sidebar"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#64748b] transition-colors hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-3.5 w-3.5" />
+              ) : (
+                <PanelLeftClose className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </ActionTooltip>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto p-2.5" aria-label="Admin navigation">
+        <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label="Admin navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
               item.href === "/"
                 ? pathname === "/"
                 : pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const badgeCount =
-              item.badgeKey && ov ? ov[item.badgeKey] : 0;
+            const badgeCount = item.badgeKey && ov ? ov[item.badgeKey] : 0;
 
-            return (
+            const linkEl = (
               <Link
                 key={item.href}
                 href={item.href}
-                title={collapsed ? item.label : undefined}
                 className={cn(
-                  "flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors",
+                  "flex h-8.5 items-center justify-between rounded-md px-2 text-[12.5px] transition-colors",
                   active
-                    ? "bg-[var(--xt-brand-soft)] font-semibold text-[var(--xt-brand-deep)]"
-                    : "text-[var(--xt-ink-secondary)] hover:bg-[var(--xt-surface-subtle)] hover:text-[var(--xt-ink)]"
+                    ? "bg-[#e8f1fb] font-semibold text-[#0c4e8c]"
+                    : "font-medium text-[#475569] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
                 )}
               >
-                <span className="flex min-w-0 items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-2">
                   <Icon
                     className={cn(
                       "h-4 w-4 shrink-0",
-                      active ? "text-[var(--xt-brand)]" : "text-[var(--xt-ink-muted)]"
+                      active ? "text-[#0f6cbd]" : "text-[#64748b]"
                     )}
                     aria-hidden="true"
                   />
@@ -253,10 +249,10 @@ export function AdminShellGuard({ children }: { children: React.ReactNode }) {
                 {!collapsed && badgeCount > 0 && (
                   <span
                     className={cn(
-                      "rounded-full px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums",
+                      "rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums",
                       item.badgeKey === "failedOutboxEvents"
-                        ? "bg-[var(--xt-danger-soft)] text-[var(--xt-danger)]"
-                        : "bg-[var(--xt-warning-soft)] text-[var(--xt-warning)]"
+                        ? "bg-[#fde7e9] text-[#c42b1c]"
+                        : "bg-[#fef3c7] text-[#b45309]"
                     )}
                   >
                     {badgeCount}
@@ -264,110 +260,115 @@ export function AdminShellGuard({ children }: { children: React.ReactNode }) {
                 )}
               </Link>
             );
+
+            return collapsed ? (
+              <ActionTooltip
+                key={item.href}
+                label={badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label}
+                side="right"
+              >
+                {linkEl}
+              </ActionTooltip>
+            ) : (
+              linkEl
+            );
           })}
         </nav>
 
-        {/* Staff Footer */}
-        <div className="border-t border-[var(--xt-border)] p-3">
+        {/* Compact Staff Footer */}
+        <div className="border-t border-[#e2e8f0] p-2">
           {!collapsed && (
-            <div className="mb-2.5 space-y-1">
-              <div className="truncate text-xs font-semibold text-[var(--xt-ink)]">
+            <div className="mb-2 space-y-1 px-1">
+              <div className="truncate text-[12px] font-semibold text-[#0f172a]">
                 {admin.fullName}
               </div>
-              <div className="flex items-center justify-between gap-1">
-                <span className="truncate font-mono text-[10.5px] text-[var(--xt-ink-muted)]">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="truncate font-mono text-[10px] text-[#64748b]">
                   {admin.email}
                 </span>
               </div>
-              <Badge variant="info">{admin.role.replace(/_/g, " ")}</Badge>
+              <Badge variant="info" className="text-[10px]">
+                {admin.role.replace(/_/g, " ")}
+              </Badge>
             </div>
           )}
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            onClick={handleSignOut}
+          <ActionTooltip
+            label="Sign out of Ops Console"
+            side={collapsed ? "right" : "top"}
           >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            {!collapsed && <span>Sign out</span>}
-          </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              className={cn("h-7.5 w-full text-[12px]", collapsed && "px-0")}
+              onClick={handleSignOut}
+              aria-label="Sign out"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              {!collapsed && <span>Sign out</span>}
+            </Button>
+          </ActionTooltip>
         </div>
       </aside>
 
-      {/* Main Scrollable Content Column */}
+      {/* Main Content Column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--xt-border)] bg-white px-5">
-          <div className="flex items-center gap-2.5">
-            {pathname !== "/" && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => router.back()}
-                title="Go back to previous page"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                Back
-              </Button>
-            )}
+        <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-[#cfd8e3] bg-white px-4">
+          <ActionTooltip label="Jump to any section (Ctrl+K)" side="bottom" align="start">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="inline-flex h-8 w-56 items-center justify-between rounded-md border border-[var(--xt-border)] bg-[var(--xt-surface-subtle)] px-3 text-xs text-[var(--xt-ink-muted)] transition-colors hover:border-[var(--xt-border-strong)] hover:text-[var(--xt-ink)] sm:w-64"
+              className="inline-flex h-7 w-48 items-center justify-between rounded-md border border-[#d1d9e4] bg-[#f8fafc] px-2.5 text-[12px] text-[#64748b] transition-colors hover:border-[#94a3b8] hover:text-[#0f172a] sm:w-64"
             >
-              <span className="inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5">
                 <Search className="h-3.5 w-3.5" />
-                <span>Quick jump...</span>
+                <span>Jump to...</span>
               </span>
-              <kbd className="rounded border border-[var(--xt-border)] bg-white px-1.5 py-0.5 font-mono text-[10px]">
+              <kbd className="rounded border border-[#d8e0ea] bg-white px-1 py-0.5 font-mono text-[9.5px] leading-none text-[#64748b]">
                 Ctrl K
               </kbd>
             </button>
-          </div>
+          </ActionTooltip>
 
-          <div className="flex items-center gap-2 text-xs">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                void queryClient.invalidateQueries({ queryKey: ["admin"] });
-                toast.info("Refreshing live Control Plane data...");
-              }}
-              disabled={fetchingCount > 0}
-              title="Refresh all data on this screen"
-            >
-              <RefreshCw
-                className={cn("h-3.5 w-3.5", fetchingCount > 0 && "animate-spin")}
-                aria-hidden="true"
-              />
-              Refresh
-            </Button>
-            <span className="hidden items-center gap-1.5 rounded-full border border-[var(--xt-success-border)] bg-[var(--xt-success-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--xt-success)] sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--xt-success)]" />
-              Control Plane Live
-            </span>
+          <div className="flex items-center gap-1.5">
+            <ActionTooltip label="Refresh active data across console" side="bottom" align="end">
+              <button
+                type="button"
+                onClick={() => {
+                  void queryClient.invalidateQueries({ queryKey: ["admin"] });
+                  toast.info("Refreshing live data...");
+                }}
+                disabled={fetchingCount > 0}
+                aria-label="Refresh all data"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#cfd8e3] bg-white text-[#475569] transition-colors hover:bg-[#f1f5f9] hover:text-[#0f172a] disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", fetchingCount > 0 && "animate-spin")}
+                  aria-hidden="true"
+                />
+              </button>
+            </ActionTooltip>
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-6">
-          <div className="mx-auto max-w-7xl">{children}</div>
+        <main className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="mx-auto max-w-[1600px]">{children}</div>
         </main>
       </div>
 
       {/* Quick Jump Command Dialog */}
       <Dialog open={cmdOpen} onOpenChange={setCmdOpen}>
-        <DialogContent className="max-w-md p-4">
-          <DialogHeader>
-            <DialogTitle className="text-base">Quick Jump</DialogTitle>
+        <DialogContent className="max-w-sm rounded-lg p-3">
+          <DialogHeader className="pb-2">
+            <DialogTitle className="text-[14px]">Quick Jump</DialogTitle>
           </DialogHeader>
           <Input
             autoFocus
-            placeholder="Type a section (Customers, Payments, Activity, Settings)..."
+            placeholder="Search section..."
             value={cmdQuery}
             onChange={(e) => setCmdQuery(e.target.value)}
+            className="h-8.5 text-[12.5px]"
           />
-          <div className="mt-2 divide-y divide-[var(--xt-border)] rounded-md border border-[var(--xt-border)]">
+          <div className="mt-2 divide-y divide-[#eef2f6] rounded-md border border-[#d8e0ea]">
             {filteredCmds.map((item) => {
               const Icon = item.icon;
               return (
@@ -379,9 +380,9 @@ export function AdminShellGuard({ children }: { children: React.ReactNode }) {
                     setCmdQuery("");
                     router.push(item.href);
                   }}
-                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-xs font-medium text-[var(--xt-ink)] hover:bg-[var(--xt-brand-soft)]"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] font-medium text-[#0f172a] hover:bg-[#f1f5f9]"
                 >
-                  <Icon className="h-4 w-4 text-[var(--xt-brand)]" />
+                  <Icon className="h-3.5 w-3.5 text-[#0f6cbd]" />
                   <span>{item.label}</span>
                 </button>
               );

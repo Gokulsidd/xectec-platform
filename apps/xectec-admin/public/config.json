@@ -1,0 +1,82 @@
+{
+  "_meta": {
+    "schemaVersion": 1,
+    "app": "xectec-admin",
+    "profile": "local",
+    "description": "Runtime configuration for XecTec Admin. Edit services.controlPlane.baseUrl or any endpoint path directly on IIS without rebuilding. Never put secrets here."
+  },
+  "runtime": {
+    "requestTimeoutMs": 30000,
+    "idleTimeoutMinutes": 20
+  },
+  "services": {
+    "controlPlane": {
+      "baseUrl": "http://localhost:8000",
+      "proxyPrefix": "/api/cp",
+      "endpoints": {
+        "auth": {
+          "login": "/api/v1/admin/auth/login",
+          "logout": "/api/v1/admin/auth/logout",
+          "me": "/api/v1/admin/auth/me"
+        },
+        "overview": {
+          "summary": "/api/v1/admin/overview"
+        },
+        "customers": {
+          "list": "/api/v1/admin/customers",
+          "detail": "/api/v1/admin/customers/{id}",
+          "startTrial": "/api/v1/admin/customers/{id}/start-trial",
+          "resendAppUrl": "/api/v1/admin/customers/{id}/resend-app-url",
+          "reject": "/api/v1/admin/customers/{id}/reject",
+          "profile": "/api/v1/admin/customers/{id}/profile",
+          "control": "/api/v1/admin/customers/{id}/control",
+          "overrides": "/api/v1/admin/customers/{workspaceId}/overrides",
+          "overrideById": "/api/v1/admin/customers/{workspaceId}/overrides/{overrideId}",
+          "members": "/api/v1/admin/customers/{workspaceId}/members",
+          "memberById": "/api/v1/admin/customers/{workspaceId}/members/{membershipId}"
+        },
+        "subscriptions": {
+          "runLifecycleSweep": "/api/v1/admin/subscriptions/run-lifecycle-sweep"
+        },
+        "invoices": {
+          "list": "/api/v1/admin/invoices",
+          "createManual": "/api/v1/admin/invoices/manual",
+          "paymentStatus": "/api/v1/admin/invoices/{invoiceId}/payment-status",
+          "attachment": "/api/v1/admin/invoices/{invoiceId}/attachment",
+          "creditNotes": "/api/v1/admin/invoices/{invoiceRef}/credit-notes"
+        },
+        "payments": {
+          "list": "/api/v1/admin/payments",
+          "receipt": "/api/v1/admin/payments/{paymentId}/receipt"
+        },
+        "appNodes": {
+          "list": "/api/v1/admin/app-nodes",
+          "create": "/api/v1/admin/app-nodes",
+          "update": "/api/v1/admin/app-nodes/{nodeId}"
+        },
+        "catalog": {
+          "plans": "/api/v1/admin/catalog/plans",
+          "planVersions": "/api/v1/admin/catalog/plans/{planCode}/versions",
+          "taxRules": "/api/v1/admin/catalog/tax-rules",
+          "taxRuleByCountry": "/api/v1/admin/catalog/tax-rules/{countryCode}"
+        },
+        "outbox": {
+          "list": "/api/v1/admin/outbox",
+          "retry": "/api/v1/admin/outbox/{eventId}/retry",
+          "relayNow": "/api/v1/admin/outbox/relay-now"
+        },
+        "staff": {
+          "list": "/api/v1/admin/staff",
+          "create": "/api/v1/admin/staff"
+        },
+        "audit": {
+          "logs": "/api/v1/admin/audit-logs"
+        },
+        "apiActivity": {
+          "list": "/api/v1/admin/api-activity",
+          "clear": "/api/v1/admin/api-activity"
+        }
+      }
+    }
+  }
+}

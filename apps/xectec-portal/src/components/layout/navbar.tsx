@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, LogOut, Menu, X } from "lucide-react";
 import { useState } from "react";
-import { XecTecLogo, cn, toast } from "@xectec/ui";
+import { cn, toast } from "@xectec/ui";
 import { buildLoginUrl, buildPlanActionUrl } from "@/lib/format";
 import {
   broadcastSessionEvent,
@@ -51,13 +51,17 @@ export function Navbar() {
         <div className="flex h-full items-center gap-8">
           <Link
             href="/pricing"
-            className="inline-flex items-center gap-2.5 rounded-md py-1"
+            className="inline-flex items-center rounded-md py-1"
             aria-label="XecTec home"
           >
-            <XecTecLogo className="h-7 w-7" />
-            <span className="font-heading text-[18px] font-bold tracking-[-0.02em] text-[var(--xt-ink)]">
-              XecTec
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/xectec-logo.png"
+              alt="XecTec"
+              width={500}
+              height={142}
+              className="h-7 w-auto object-contain"
+            />
           </Link>
 
           <nav

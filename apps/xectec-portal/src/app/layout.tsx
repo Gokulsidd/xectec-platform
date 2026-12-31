@@ -39,6 +39,10 @@ export const metadata: Metadata = {
   },
   description:
     "Enterprise document management, AI document chat, reporting, and automated classification plans for organizations and institutions.",
+  icons: {
+    icon: "/xectec-icon.png",
+    apple: "/xectec-icon.png",
+  },
 };
 
 export default function RootLayout({

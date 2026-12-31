@@ -1,30 +1,30 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
-  ArrowLeft,
   FileSearch,
   Layers,
   Server,
   ShieldCheck,
 } from "lucide-react";
-import {
-  Button,
-  PageHeader,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@xectec/ui";
+import { Tabs, TabsContent, cn } from "@xectec/ui";
+import { AdminPageBar } from "@/components/shell/admin-page-bar";
 import { AppNodesTab } from "./app-nodes-tab";
 import { CatalogTab } from "./catalog-tab";
 import { OutboxTab } from "./outbox-tab";
 import { AuditLogTab, StaffRbacTab } from "./staff-audit-tabs";
 
-const VALID_TABS = new Set(["nodes", "catalog", "outbox", "staff", "audit"]);
+const SETTINGS_TABS = [
+  { id: "nodes", label: "App Nodes", icon: Server },
+  { id: "catalog", label: "Plans & Tax", icon: Layers },
+  { id: "outbox", label: "Outbox", icon: Activity },
+  { id: "staff", label: "Staff RBAC", icon: ShieldCheck },
+  { id: "audit", label: "Audit Log", icon: FileSearch },
+] as const;
+
+const VALID_TABS = new Set<string>(SETTINGS_TABS.map((t) => t.id));
 
 export function SettingsPageView() {
   const router = useRouter();
@@ -44,65 +44,67 @@ export function SettingsPageView() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Platform Governance & Infrastructure"
-        title="Settings, Nodes, Catalog & Audit"
-        subtitle="Manage regional App Workspace nodes (app1/app2), DB-versioned pricing tiers, transactional outbox delivery, internal RBAC staff, and immutable audit trails."
-        actions={
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/">
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Action Queue
-            </Link>
-          </Button>
-        }
-      />
+    <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-3">
+      <div className="border-b border-[#cfd8e3]">
+        <AdminPageBar title="Settings" className="border-b-0 pb-2" />
+        <nav
+          aria-label="Settings sections"
+          role="tablist"
+          className="xt-no-scrollbar -mb-px flex items-center gap-1 overflow-x-auto"
+        >
+          {SETTINGS_TABS.map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleTabChange(t.id)}
+                className={cn(
+                  "relative inline-flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[12.5px] transition-colors",
+                  active
+                    ? "font-semibold text-[#0f172a]"
+                    : "font-medium text-[#64748b] hover:text-[#0f172a]"
+                )}
+              >
+                <Icon
+                  className={cn("h-3.5 w-3.5", active ? "text-[#0f6cbd]" : "text-[#94a3b8]")}
+                  aria-hidden="true"
+                />
+                <span>{t.label}</span>
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-1 bottom-0 h-[2px] bg-[#0f6cbd]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
 
-      <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="flex flex-wrap">
-          <TabsTrigger value="nodes" className="gap-1.5">
-            <Server className="h-3.5 w-3.5" aria-hidden="true" />
-            App Nodes
-          </TabsTrigger>
-          <TabsTrigger value="catalog" className="gap-1.5">
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-            Plans &amp; Tax
-          </TabsTrigger>
-          <TabsTrigger value="outbox" className="gap-1.5">
-            <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-            Outbox Sync
-          </TabsTrigger>
-          <TabsTrigger value="staff" className="gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Staff RBAC
-          </TabsTrigger>
-          <TabsTrigger value="audit" className="gap-1.5">
-            <FileSearch className="h-3.5 w-3.5" aria-hidden="true" />
-            Audit Log
-          </TabsTrigger>
-        </TabsList>
+      <TabsContent value="nodes" className="mt-0">
+        <AppNodesTab />
+      </TabsContent>
 
-        <TabsContent value="nodes">
-          <AppNodesTab />
-        </TabsContent>
+      <TabsContent value="catalog" className="mt-0">
+        <CatalogTab />
+      </TabsContent>
 
-        <TabsContent value="catalog">
-          <CatalogTab />
-        </TabsContent>
+      <TabsContent value="outbox" className="mt-0">
+        <OutboxTab />
+      </TabsContent>
 
-        <TabsContent value="outbox">
-          <OutboxTab />
-        </TabsContent>
+      <TabsContent value="staff" className="mt-0">
+        <StaffRbacTab />
+      </TabsContent>
 
-        <TabsContent value="staff">
-          <StaffRbacTab />
-        </TabsContent>
-
-        <TabsContent value="audit">
-          <AuditLogTab />
-        </TabsContent>
-      </Tabs>
-    </div>
+      <TabsContent value="audit" className="mt-0">
+        <AuditLogTab />
+      </TabsContent>
+    </Tabs>
   );
 }

@@ -1,8 +1,22 @@
 "use client";
 
 import type { CurrencyCode, PlanCatalog } from "@/lib/catalog-types";
-import { withApiPath } from "@/lib/base-path";
+import {
+  getServiceEndpoint,
+  getServiceProxyPrefix,
+  interpolateEndpoint,
+} from "@/lib/runtime-config";
 import { encodeSafeSegment, portalFetch } from "@/services/http/portal-client";
+
+const cpPath = (
+  category: string,
+  key: string,
+  fallback: string,
+  params?: Record<string, string>
+) => {
+  const template = getServiceEndpoint("controlPlane", category, key, fallback);
+  return params ? interpolateEndpoint(template, params) : template;
+};
 
 export interface CustomerUser {
   id: string;
@@ -247,7 +261,8 @@ export interface InviteInfo {
 export const portalApi = {
   getPublicCatalog: (currency: CurrencyCode) =>
     portalFetch<PlanCatalog>(
-      `/api/v1/public/catalog?currency=${encodeURIComponent(currency)}`,
+      () =>
+        `${cpPath("catalog", "publicCatalog", "/api/v1/public/catalog")}?currency=${encodeURIComponent(currency)}`,
       { skipAuthRefresh: true }
     ),
 
@@ -263,46 +278,62 @@ export const portalApi = {
       seats: String(params.seats),
       currency: params.currency,
     });
-    return portalFetch<QuotePreview>(`/api/v1/public/catalog/quote-preview?${qs}`, {
-      skipAuthRefresh: true,
-    });
+    return portalFetch<QuotePreview>(
+      () => `${cpPath("catalog", "quotePreview", "/api/v1/public/catalog/quote-preview")}?${qs}`,
+      { skipAuthRefresh: true }
+    );
   },
 
   // Customer Auth (Email OTP Only)
   sendOtp: (email: string) =>
-    portalFetch<SendOtpResult>("/api/v1/auth/otp/send", {
-      method: "POST",
-      body: { email },
-      skipAuthRefresh: true,
-    }),
+    portalFetch<SendOtpResult>(
+      () => cpPath("auth", "sendOtp", "/api/v1/auth/otp/send"),
+      {
+        method: "POST",
+        body: { email },
+        skipAuthRefresh: true,
+      }
+    ),
 
   verifyOtp: (payload: { email: string; code: string; fullName?: string }) =>
-    portalFetch<CustomerAuthResult>("/api/v1/auth/otp/verify", {
-      method: "POST",
-      body: payload,
-      skipAuthRefresh: true,
-    }),
+    portalFetch<CustomerAuthResult>(
+      () => cpPath("auth", "verifyOtp", "/api/v1/auth/otp/verify"),
+      {
+        method: "POST",
+        body: payload,
+        skipAuthRefresh: true,
+      }
+    ),
 
-  getMe: () => portalFetch<CustomerUser>("/api/v1/auth/me"),
+  getMe: () =>
+    portalFetch<CustomerUser>(() => cpPath("auth", "me", "/api/v1/auth/me")),
 
   logout: () =>
-    portalFetch<{ status: string }>("/api/v1/auth/logout", {
-      method: "POST",
-      skipAuthRefresh: true,
-    }),
+    portalFetch<{ status: string }>(
+      () => cpPath("auth", "logout", "/api/v1/auth/logout"),
+      {
+        method: "POST",
+        skipAuthRefresh: true,
+      }
+    ),
 
   // Simplified Registration Queue Submission
   registerWorkspace: (payload: RegisterWorkspacePayload, idempotencyKey: string) =>
-    portalFetch<RegisterWorkspaceResult>("/api/v1/onboarding/register", {
-      method: "POST",
-      body: payload,
-      idempotencyKey,
-    }),
+    portalFetch<RegisterWorkspaceResult>(
+      () => cpPath("onboarding", "register", "/api/v1/onboarding/register"),
+      {
+        method: "POST",
+        body: payload,
+        idempotencyKey,
+      }
+    ),
 
   // Customer Console (Overview, Read-Only Invoices + Attachment Download, Team)
   getConsoleOverview: (workspaceId?: string) => {
     const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
-    return portalFetch<ConsoleOverview>(`/api/v1/console/overview${qs}`);
+    return portalFetch<ConsoleOverview>(
+      () => `${cpPath("console", "overview", "/api/v1/console/overview")}${qs}`
+    );
   },
 
   getInvoiceAttachmentUrl: (
@@ -313,14 +344,21 @@ export const portalApi = {
     if (opts?.download) qs.set("download", "true");
     if (opts?.workspaceId) qs.set("workspaceId", opts.workspaceId);
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    return withApiPath(
-      `/api/cp/api/v1/console/invoices/${encodeSafeSegment(invoiceId)}/attachment${suffix}`
+    const proxyPrefix = getServiceProxyPrefix("controlPlane", "/api/cp");
+    const ep = cpPath(
+      "console",
+      "invoiceAttachment",
+      "/api/v1/console/invoices/{invoiceId}/attachment",
+      { invoiceId: encodeSafeSegment(invoiceId) }
     );
+    return `${proxyPrefix}${ep}${suffix}`;
   },
 
   getMembers: (workspaceId?: string) => {
     const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
-    return portalFetch<MembersAndInvites>(`/api/v1/console/members${qs}`);
+    return portalFetch<MembersAndInvites>(
+      () => `${cpPath("console", "members", "/api/v1/console/members")}${qs}`
+    );
   },
 
   createInvite: (
@@ -328,16 +366,22 @@ export const portalApi = {
     workspaceId?: string
   ) => {
     const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
-    return portalFetch<WorkspaceInvite>(`/api/v1/console/invites${qs}`, {
-      method: "POST",
-      body: payload,
-    });
+    return portalFetch<WorkspaceInvite>(
+      () => `${cpPath("console", "invites", "/api/v1/console/invites")}${qs}`,
+      {
+        method: "POST",
+        body: payload,
+      }
+    );
   },
 
   revokeInvite: (inviteId: string, workspaceId?: string) => {
     const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
     return portalFetch<void>(
-      `/api/v1/console/invites/${encodeSafeSegment(inviteId)}${qs}`,
+      () =>
+        `${cpPath("console", "inviteById", "/api/v1/console/invites/{inviteId}", {
+          inviteId: encodeSafeSegment(inviteId),
+        })}${qs}`,
       { method: "DELETE" }
     );
   },
@@ -349,7 +393,10 @@ export const portalApi = {
   ) => {
     const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
     return portalFetch<WorkspaceMember>(
-      `/api/v1/console/members/${encodeSafeSegment(membershipId)}${qs}`,
+      () =>
+        `${cpPath("console", "memberById", "/api/v1/console/members/{membershipId}", {
+          membershipId: encodeSafeSegment(membershipId),
+        })}${qs}`,
       { method: "PATCH", body: payload }
     );
   },
@@ -357,23 +404,33 @@ export const portalApi = {
   removeMember: (membershipId: string, workspaceId?: string) => {
     const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
     return portalFetch<void>(
-      `/api/v1/console/members/${encodeSafeSegment(membershipId)}${qs}`,
+      () =>
+        `${cpPath("console", "memberById", "/api/v1/console/members/{membershipId}", {
+          membershipId: encodeSafeSegment(membershipId),
+        })}${qs}`,
       { method: "DELETE" }
     );
   },
 
   // Public Tokenized Invites (Email OTP only)
   getInviteInfo: (rawToken: string) =>
-    portalFetch<InviteInfo>(`/api/v1/invites/${encodeSafeSegment(rawToken)}`, {
-      skipAuthRefresh: true,
-    }),
+    portalFetch<InviteInfo>(
+      () =>
+        cpPath("invites", "info", "/api/v1/invites/{token}", {
+          token: encodeSafeSegment(rawToken),
+        }),
+      { skipAuthRefresh: true }
+    ),
 
   acceptInvite: (
     rawToken: string,
     payload: { code: string; fullName?: string }
   ) =>
     portalFetch<CustomerAuthResult>(
-      `/api/v1/invites/${encodeSafeSegment(rawToken)}/accept`,
+      () =>
+        cpPath("invites", "accept", "/api/v1/invites/{token}/accept", {
+          token: encodeSafeSegment(rawToken),
+        }),
       { method: "POST", body: payload, skipAuthRefresh: true }
     ),
 };

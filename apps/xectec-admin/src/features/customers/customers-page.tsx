@@ -5,15 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   ArrowRight,
   Building2,
   CheckCircle2,
-  Mail,
-  Phone,
   PhoneCall,
   RefreshCw,
-  Server,
   User,
 } from "lucide-react";
 import {
@@ -21,7 +17,6 @@ import {
   Button,
   DataTableFrame,
   FilterToolbar,
-  PageHeader,
   StatusBadge,
   Table,
   TableBody,
@@ -29,20 +24,21 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  UsageMeter,
   cn,
 } from "@xectec/ui";
+import { ActionTooltip } from "@/components/shell/action-tooltip";
+import { AdminPageBar } from "@/components/shell/admin-page-bar";
 import { getAdminErrorMessage } from "@/lib/admin-error";
 import { formatBytes, formatShortDate } from "@/lib/format";
 import { adminQueryKeys } from "@/lib/query-keys";
 import { adminApi } from "@/services/domains/admin.api";
 
 const STATUS_FILTERS = [
-  { value: "all", label: "All Customers" },
-  { value: "queued_registration", label: "Queued Registrations" },
-  { value: "trialing", label: "Free Trial" },
-  { value: "trial_expired", label: "Trial Expired" },
-  { value: "active", label: "Active (Paid)" },
+  { value: "all", label: "All" },
+  { value: "queued_registration", label: "Queued" },
+  { value: "trialing", label: "Trial" },
+  { value: "trial_expired", label: "Expired" },
+  { value: "active", label: "Active" },
   { value: "suspended", label: "Suspended" },
   { value: "rejected", label: "Rejected" },
 ];
@@ -74,49 +70,53 @@ export function CustomersPageView() {
   ).length;
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Customer Onboarding & Plans"
-        title="Customers & Plans"
-        subtitle="Review queued self-serve registrations on a full-size page, verify phone & tax details, provision free trials, and manage active subscriptions."
+    <div className="space-y-3">
+      <AdminPageBar
+        title="Customers"
+        meta={
+          <span className="rounded border border-[#d8e0ea] bg-white px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#475569] tabular-nums">
+            {items.length}
+          </span>
+        }
         actions={
-          <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/">
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                Action Queue
-              </Link>
-            </Button>
+          <>
             {queuedCount > 0 && statusFilter !== "queued_registration" && (
-              <Button
-                variant="brand-outline"
-                size="sm"
-                onClick={() => setStatusFilter("queued_registration")}
-              >
-                <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
-                {queuedCount} Queued
-              </Button>
+              <ActionTooltip label="Filter to registrations awaiting verification call">
+                <Button
+                  variant="brand-outline"
+                  size="sm"
+                  className="h-7.5 px-2.5 text-[12px]"
+                  onClick={() => setStatusFilter("queued_registration")}
+                >
+                  <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
+                  {queuedCount} Queued
+                </Button>
+              </ActionTooltip>
             )}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void customersQuery.refetch()}
-              disabled={customersQuery.isFetching}
-            >
-              <RefreshCw
-                className={cn(
-                  "h-3.5 w-3.5",
-                  customersQuery.isFetching && "animate-spin"
-                )}
-                aria-hidden="true"
-              />
-              Refresh
-            </Button>
-          </div>
+            <ActionTooltip label="Refresh customer list">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-7.5 w-7.5 p-0"
+                onClick={() => void customersQuery.refetch()}
+                disabled={customersQuery.isFetching}
+                aria-label="Refresh customers"
+              >
+                <RefreshCw
+                  className={cn(
+                    "h-3.5 w-3.5",
+                    customersQuery.isFetching && "animate-spin"
+                  )}
+                  aria-hidden="true"
+                />
+              </Button>
+            </ActionTooltip>
+          </>
         }
       />
 
       <DataTableFrame
+        className="border-[#cfd8e3] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
         isLoading={customersQuery.isLoading}
         error={
           customersQuery.isError ? getAdminErrorMessage(customersQuery.error) : null
@@ -124,175 +124,303 @@ export function CustomersPageView() {
         onRetry={() => void customersQuery.refetch()}
         isEmpty={items.length === 0}
         emptyTitle="No matching customers"
-        emptyDescription="Adjust your search term or status filter. New portal registrations appear under Queued Registrations automatically."
+        emptyDescription="Adjust your search term or status filter."
         onResetFilters={() => {
           setSearch("");
           setStatusFilter("all");
         }}
-        skeletonColumns={6}
+        skeletonColumns={10}
         toolbar={
           <FilterToolbar
             search={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Search customer, org name, email, or phone..."
+            searchPlaceholder="Search name, email, phone, or tax ID..."
             filters={STATUS_FILTERS}
             activeFilter={statusFilter}
             onFilterChange={setStatusFilter}
           />
         }
       >
-        <Table>
+        <Table className="text-[12px]">
           <TableHeader>
-            <TableRow>
-              <TableHead>Customer / Organisation</TableHead>
-              <TableHead>Verified Contact</TableHead>
-              <TableHead>Plan &amp; Trial / Term</TableHead>
-              <TableHead>Status &amp; Next Step</TableHead>
-              <TableHead>App URL &amp; Seats</TableHead>
-              <TableHead className="text-right">Open</TableHead>
+            <TableRow className="bg-[#f8fafc] hover:bg-[#f8fafc]">
+              <TableHead className="h-8 whitespace-nowrap px-3">Customer</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Type</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">CC</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Email</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Phone</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Plan</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Key Date</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Status</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Node</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5 text-right">Seats</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5 text-right">Storage</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-3 text-right">Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {items.map(({ workspace, subscription, usage, statusDetail }) => {
               const isQueued = workspace.status === "queued_registration";
               const isIndividual = workspace.orgType === "individual";
-              const seatPct = Math.round(
-                (workspace.activeSeats / Math.max(1, workspace.seatLimit)) * 100
+              const seatPct = Math.min(
+                100,
+                Math.round((workspace.activeSeats / Math.max(1, workspace.seatLimit)) * 100)
               );
+              const storagePct = usage
+                ? Math.min(
+                    100,
+                    Math.round(
+                      (usage.storageUsedBytes / Math.max(1, workspace.storageQuotaBytes)) * 100
+                    )
+                  )
+                : 0;
+              const planLabel = isQueued
+                ? workspace.requestedPlanCode || subscription.planName
+                : subscription.planName;
+              const cycleShort = subscription.billingCycle === "monthly" ? "mo" : "yr";
+
+              const keyDateLabel = isQueued
+                ? formatShortDate(workspace.createdAt)
+                : subscription.trialEndsAt
+                  ? formatShortDate(subscription.trialEndsAt)
+                  : subscription.periodEndAt
+                    ? formatShortDate(subscription.periodEndAt)
+                    : "—";
+
+              const keyDateTag = isQueued
+                ? "Reg"
+                : subscription.trialEndsAt
+                  ? "Trial"
+                  : subscription.periodEndAt
+                    ? "End"
+                    : "";
+
+              const keyDateTooltip = isQueued
+                ? `Registered ${formatShortDate(workspace.createdAt)}`
+                : subscription.trialEndsAt
+                  ? `Free trial ends ${formatShortDate(subscription.trialEndsAt)}`
+                  : subscription.periodEndAt
+                    ? `Current period ends ${formatShortDate(subscription.periodEndAt)}`
+                    : "No date scheduled";
 
               return (
                 <TableRow
                   key={workspace.id}
                   className={cn(
-                    isQueued && "bg-[var(--xt-brand-soft)]/25 hover:bg-[var(--xt-brand-soft)]/45"
+                    "hover:bg-[#f8fafc]",
+                    isQueued && "bg-[#eff6ff]/45 hover:bg-[#eff6ff]/80"
                   )}
                 >
-                  <TableCell>
-                    <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--xt-surface-subtle)] text-[var(--xt-brand)]">
-                        {isIndividual ? (
-                          <User className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                      </div>
-                      <div>
+                  {/* Customer Name */}
+                  <TableCell className="max-w-[190px] px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      {isIndividual ? (
+                        <User
+                          className="h-3.5 w-3.5 shrink-0 text-[#64748b]"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Building2
+                          className="h-3.5 w-3.5 shrink-0 text-[#0f6cbd]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <div className="min-w-0">
                         <Link
                           href={`/customers/${workspace.id}`}
-                          className="font-semibold text-[var(--xt-ink)] hover:text-[var(--xt-brand)] hover:underline"
+                          className="block truncate font-semibold text-[#0f172a] hover:text-[#0f6cbd] hover:underline"
+                          title={workspace.organizationName}
                         >
                           {workspace.organizationName}
                         </Link>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--xt-ink-muted)]">
-                          <Badge variant="neutral" className="capitalize">
-                            {isIndividual ? "Individual" : "Organisation"}
-                          </Badge>
-                          <span className="font-mono">{workspace.countryCode}</span>
-                          {workspace.taxId && (
-                            <span className="font-mono">Tax: {workspace.taxId}</span>
-                          )}
-                        </div>
+                        {workspace.taxId && (
+                          <span className="block truncate font-mono text-[10px] text-[#64748b]">
+                            {workspace.taxId}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </TableCell>
 
-                  <TableCell>
-                    <div className="space-y-1 text-xs">
-                      <div className="flex items-center gap-1.5 font-mono text-[var(--xt-ink)]">
-                        <Mail className="h-3 w-3 text-[var(--xt-ink-muted)]" />
-                        <span>{workspace.ownerEmail ?? "—"}</span>
-                        {workspace.ownerEmailVerified && (
+                  {/* Type */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2 text-[11px] font-medium text-[#475569]">
+                    {isIndividual ? "Solo" : "Org"}
+                  </TableCell>
+
+                  {/* Region */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px] font-medium text-[#334155]">
+                    {workspace.countryCode}
+                  </TableCell>
+
+                  {/* Email */}
+                  <TableCell className="max-w-[190px] px-2.5 py-2">
+                    <div className="flex items-center gap-1">
+                      <span
+                        className="truncate font-mono text-[11px] text-[#0f172a]"
+                        title={workspace.ownerEmail ?? undefined}
+                      >
+                        {workspace.ownerEmail ?? "—"}
+                      </span>
+                      {workspace.ownerEmailVerified && (
+                        <ActionTooltip label="Email verified via OTP">
                           <CheckCircle2
-                            className="h-3.5 w-3.5 text-[var(--xt-success)]"
-                            aria-label="Email verified via OTP"
+                            className="h-3 w-3 shrink-0 text-[#107c10]"
+                            aria-label="Email verified"
                           />
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--xt-ink-secondary)]">
-                        <Phone className="h-3 w-3 text-[var(--xt-ink-muted)]" />
-                        <span>{workspace.contactPhone ?? "No phone"}</span>
-                        {workspace.phoneVerified && (
-                          <Badge variant="success" className="text-[10px]">
-                            Verified
-                          </Badge>
-                        )}
-                      </div>
+                        </ActionTooltip>
+                      )}
                     </div>
                   </TableCell>
 
-                  <TableCell>
-                    <div className="flex items-center gap-1.5">
-                      <Badge variant="info" className="capitalize">
-                        {isQueued
-                          ? workspace.requestedPlanCode || subscription.planName
-                          : subscription.planName}
+                  {/* Phone */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2">
+                    <div className="flex items-center gap-1 font-mono text-[11px] text-[#334155] tabular-nums">
+                      <span>{workspace.contactPhone ?? "—"}</span>
+                      {workspace.phoneVerified && (
+                        <ActionTooltip label="Phone verified">
+                          <CheckCircle2
+                            className="h-3 w-3 shrink-0 text-[#107c10]"
+                            aria-label="Phone verified"
+                          />
+                        </ActionTooltip>
+                      )}
+                    </div>
+                  </TableCell>
+
+                  {/* Plan */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2">
+                    <div className="inline-flex items-center gap-1">
+                      <Badge variant="info" className="px-1.5 py-0 text-[10.5px] capitalize">
+                        {planLabel}
                       </Badge>
                       {!isQueued && (
-                        <span className="text-xs capitalize text-[var(--xt-ink-muted)]">
-                          {subscription.billingCycle}
+                        <span className="font-mono text-[10px] text-[#64748b]">
+                          /{cycleShort}
                         </span>
                       )}
                     </div>
-                    <div className="mt-1 font-mono text-[11px] text-[var(--xt-ink-muted)]">
-                      {isQueued
-                        ? `Registered ${formatShortDate(workspace.createdAt)}`
-                        : subscription.trialEndsAt
-                          ? `Trial ends ${formatShortDate(subscription.trialEndsAt)}`
-                          : subscription.periodEndAt
-                            ? `Renews ${formatShortDate(subscription.periodEndAt)}`
-                            : "—"}
-                    </div>
                   </TableCell>
 
-                  <TableCell className="max-w-[260px]">
-                    <StatusBadge status={workspace.status} />
-                    {statusDetail && (
-                      <p className="mt-1 text-[11px] leading-snug text-[var(--xt-ink-secondary)]">
-                        {statusDetail}
-                      </p>
+                  {/* Key Date */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2">
+                    <ActionTooltip label={keyDateTooltip}>
+                      <div className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums">
+                        {keyDateTag && (
+                          <span className="text-[10px] text-[#64748b]">
+                            {keyDateTag}
+                          </span>
+                        )}
+                        <span className="text-[#0f172a]">{keyDateLabel}</span>
+                      </div>
+                    </ActionTooltip>
+                  </TableCell>
+
+                  {/* Status (full statusDetail moved to tooltip!) */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2">
+                    {statusDetail ? (
+                      <ActionTooltip label={statusDetail}>
+                        <span className="inline-flex">
+                          <StatusBadge
+                            status={workspace.status}
+                            className="px-2 py-0.5 text-[10.5px]"
+                          />
+                        </span>
+                      </ActionTooltip>
+                    ) : (
+                      <StatusBadge
+                        status={workspace.status}
+                        className="px-2 py-0.5 text-[10.5px]"
+                      />
                     )}
                   </TableCell>
 
-                  <TableCell className="min-w-[180px]">
+                  {/* Node */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px] text-[#475569]">
+                    {workspace.launchUrl
+                      ? workspace.appNodeCode ?? "manual"
+                      : <span className="text-[#94a3b8]">—</span>}
+                  </TableCell>
+
+                  {/* Seats */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2 text-right">
                     {workspace.launchUrl ? (
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-1.5 font-mono text-xs font-medium text-[var(--xt-ink)]">
-                          <Server className="h-3.5 w-3.5 text-[var(--xt-brand)]" />
-                          <span className="truncate max-w-[160px]">
-                            {workspace.appNodeCode ?? "Manual URL"}
+                      <ActionTooltip label={`${seatPct}% of ${workspace.seatLimit} seats allocated`}>
+                        <div className="inline-flex flex-col items-end gap-1">
+                          <span className="font-mono text-[11px] font-medium text-[#0f172a] tabular-nums">
+                            {workspace.activeSeats}/{workspace.seatLimit}
+                          </span>
+                          <span className="h-1 w-10 overflow-hidden rounded-full bg-[#e2e8f0]">
+                            <span
+                              className={cn(
+                                "block h-full rounded-full",
+                                seatPct >= 95
+                                  ? "bg-[#c42b1c]"
+                                  : seatPct >= 80
+                                    ? "bg-[#b45309]"
+                                    : "bg-[#0f6cbd]"
+                              )}
+                              style={{ width: `${seatPct}%` }}
+                            />
                           </span>
                         </div>
-                        <UsageMeter
-                          label="Seats"
-                          usedLabel={`${workspace.activeSeats}`}
-                          limitLabel={`${workspace.seatLimit}`}
-                          percent={seatPct}
-                        />
-                        {usage && (
-                          <div className="font-mono text-[10.5px] text-[var(--xt-ink-muted)]">
-                            Storage: {formatBytes(usage.storageUsedBytes)} /{" "}
-                            {formatBytes(workspace.storageQuotaBytes)}
-                          </div>
-                        )}
-                      </div>
+                      </ActionTooltip>
                     ) : (
-                      <span className="text-xs text-[var(--xt-ink-muted)]">
-                        Not provisioned yet
-                      </span>
+                      <span className="font-mono text-[11px] text-[#94a3b8]">—</span>
                     )}
                   </TableCell>
 
-                  <TableCell className="text-right">
-                    <Button
-                      asChild
-                      size="sm"
-                      variant={isQueued ? "primary" : "secondary"}
+                  {/* Storage */}
+                  <TableCell className="whitespace-nowrap px-2.5 py-2 text-right">
+                    {workspace.launchUrl && usage ? (
+                      <ActionTooltip
+                        label={`${formatBytes(usage.storageUsedBytes)} of ${formatBytes(workspace.storageQuotaBytes)} (${storagePct}%)`}
+                      >
+                        <div className="inline-flex flex-col items-end gap-1">
+                          <span className="font-mono text-[11px] font-medium text-[#0f172a] tabular-nums">
+                            {formatBytes(usage.storageUsedBytes)}
+                          </span>
+                          <span className="h-1 w-10 overflow-hidden rounded-full bg-[#e2e8f0]">
+                            <span
+                              className={cn(
+                                "block h-full rounded-full",
+                                storagePct >= 95
+                                  ? "bg-[#c42b1c]"
+                                  : storagePct >= 85
+                                    ? "bg-[#b45309]"
+                                    : "bg-[#107c10]"
+                              )}
+                              style={{ width: `${storagePct}%` }}
+                            />
+                          </span>
+                        </div>
+                      </ActionTooltip>
+                    ) : (
+                      <span className="font-mono text-[11px] text-[#94a3b8]">—</span>
+                    )}
+                  </TableCell>
+
+                  {/* Action */}
+                  <TableCell className="whitespace-nowrap px-3 py-2 text-right">
+                    <ActionTooltip
+                      label={
+                        isQueued
+                          ? "Review registration, verify phone, and start trial"
+                          : "Open customer subscription & workspace controls"
+                      }
+                      side="left"
                     >
-                      <Link href={`/customers/${workspace.id}`}>
-                        {isQueued ? "Review & Start Trial" : "Open Customer"}
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
-                    </Button>
+                      <Button
+                        asChild
+                        size="xs"
+                        variant={isQueued ? "primary" : "secondary"}
+                        className="h-7 px-2 text-[11.5px]"
+                      >
+                        <Link href={`/customers/${workspace.id}`}>
+                          {isQueued ? "Review" : "Open"}
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </ActionTooltip>
                   </TableCell>
                 </TableRow>
               );

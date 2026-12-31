@@ -40,8 +40,8 @@ export const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        "relative z-50 max-h-80 min-w-[8rem] overflow-hidden rounded-lg border border-[var(--xt-border)] bg-white text-[var(--xt-ink)] shadow-[var(--xt-shadow-popover)]",
-        position === "popper" && "mt-1 w-[var(--radix-select-trigger-width)]",
+        "relative z-50 max-h-80 min-w-[8rem] overflow-hidden rounded-lg border border-[#cfd8e3] bg-white text-[var(--xt-ink)] shadow-[0_6px_18px_-6px_rgba(15,23,42,0.16),0_2px_4px_rgba(15,23,42,0.06)]",
+        position === "popper" && "mt-1 min-w-[var(--radix-select-trigger-width)]",
         className
       )}
       {...props}
@@ -59,16 +59,16 @@ export const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-md py-2 pl-8 pr-3 text-[13px] text-[var(--xt-ink)] outline-none",
-      "focus:bg-[var(--xt-brand-soft)] focus:text-[var(--xt-brand-deep)]",
+      "relative flex w-full cursor-pointer select-none items-center rounded-md py-1.5 pl-7 pr-2.5 text-[12.5px] text-[var(--xt-ink)] outline-none",
+      "focus:bg-[#f1f5f9] focus:text-[#0f172a]",
       "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}
   >
-    <span className="absolute left-2.5 flex h-4 w-4 items-center justify-center">
+    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
       <SelectPrimitive.ItemIndicator>
-        <Check className="h-3.5 w-3.5 text-[var(--xt-brand)] stroke-[2.5]" />
+        <Check className="h-3.5 w-3.5 text-[#0f6cbd] stroke-[2.5]" />
       </SelectPrimitive.ItemIndicator>
     </span>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

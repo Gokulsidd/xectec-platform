@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerControlPlaneBaseUrl } from "@/lib/server-runtime-config";
 
 export const dynamic = "force-dynamic";
 
@@ -12,18 +13,6 @@ const FORWARD_REQUEST_HEADERS = [
   "x-request-id",
   "x-requested-with",
 ];
-
-function getControlPlaneOrigin(): string {
-  const raw =
-    process.env.CONTROL_PLANE_INTERNAL_URL ||
-    process.env.CONTROL_PLANE_API_URL ||
-    "http://localhost:8000";
-  const parsed = new URL(raw);
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("Invalid CONTROL_PLANE_INTERNAL_URL");
-  }
-  return parsed.origin;
-}
 
 async function handleProxy(
   request: NextRequest,
@@ -42,10 +31,8 @@ async function handleProxy(
   }
 
   const targetPath = segments.map((s) => encodeURIComponent(s)).join("/");
-  const upstreamUrl = new URL(
-    `/${targetPath}${request.nextUrl.search}`,
-    getControlPlaneOrigin()
-  );
+  const baseUrl = getServerControlPlaneBaseUrl().replace(/\/+$/, "");
+  const upstreamUrl = new URL(`${baseUrl}/${targetPath}${request.nextUrl.search}`);
 
   const headers = new Headers();
   for (const name of FORWARD_REQUEST_HEADERS) {

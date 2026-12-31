@@ -11,16 +11,19 @@ import {
   subscribeAdminSessionEvents,
 } from "@/lib/admin-session-sync";
 import { adminQueryKeys } from "@/lib/query-keys";
+import { getRuntimeIdleTimeoutMs, loadRuntimeConfig } from "@/lib/runtime-config";
 import { adminApi } from "@/services/domains/admin.api";
 import { useAdminAuthStore } from "@/store/admin-auth-store";
-
-const ADMIN_IDLE_MS = 20 * 60 * 1000;
 
 function AdminSessionHydrator({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const status = useAdminAuthStore((s) => s.status);
   const setAuthenticated = useAdminAuthStore((s) => s.setAuthenticated);
   const setUnauthenticated = useAdminAuthStore((s) => s.setUnauthenticated);
+
+  React.useEffect(() => {
+    void loadRuntimeConfig();
+  }, []);
 
   React.useEffect(() => {
     return registerAdminCleanup("admin-query-cache", () => {
@@ -56,18 +59,19 @@ function AdminSessionHydrator({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     if (status !== "authenticated") return;
-    let timer = window.setTimeout(expire, ADMIN_IDLE_MS);
+    const timeoutMs = getRuntimeIdleTimeoutMs(20);
+    let timer = window.setTimeout(expire, timeoutMs);
 
     function expire() {
       void adminApi.logout().catch(() => {});
       runAdminCleanups();
       broadcastAdminSessionEvent("SESSION_EXPIRED");
-      toast.info("Admin session timed out after 20 minutes of inactivity.");
+      toast.info("Admin session timed out due to inactivity.");
     }
 
     const reset = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(expire, ADMIN_IDLE_MS);
+      timer = window.setTimeout(expire, timeoutMs);
     };
     const events = ["pointerdown", "keydown", "scroll"] as const;
     events.forEach((e) => window.addEventListener(e, reset, { passive: true }));

@@ -52,7 +52,6 @@ import {
   DialogTitle,
   FormField,
   Input,
-  PageHeader,
   Select,
   SelectContent,
   SelectItem,
@@ -79,6 +78,8 @@ import {
   canPerformFinanceMutation,
   canPerformOpsMutation,
 } from "@/config/route-manifest";
+import { ActionTooltip } from "@/components/shell/action-tooltip";
+import { AdminPageBar } from "@/components/shell/admin-page-bar";
 import { getAdminErrorMessage } from "@/lib/admin-error";
 import { formatBytes, formatMinor, formatShortDate } from "@/lib/format";
 import { adminQueryKeys } from "@/lib/query-keys";
@@ -417,62 +418,72 @@ export function CustomerDetailPage({ customerId }: CustomerDetailPageProps) {
 
   return (
     <div className="space-y-6">
-      {/* Top Breadcrumb + Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href="/customers"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--xt-brand)] hover:text-[var(--xt-brand-hover)]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to Customers &amp; Plans
-        </Link>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void detailQuery.refetch()}
-          disabled={detailQuery.isFetching}
-        >
-          <RefreshCw
-            className={cn("h-3.5 w-3.5", detailQuery.isFetching && "animate-spin")}
-            aria-hidden="true"
-          />
-          Refresh
-        </Button>
-      </div>
-
-      <PageHeader
-        eyebrow={
-          isQueued
-            ? "Full-Page Registration Review"
-            : `${isIndividual ? "Individual Customer" : "Organisation Customer"} · ${ws.countryCode}`
+      <AdminPageBar
+        leading={
+          <ActionTooltip label="Back to Customers">
+            <Button
+              asChild
+              variant="ghost"
+              size="icon-sm"
+              className="h-7 w-7"
+              aria-label="Back to Customers"
+            >
+              <Link href="/customers">
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </Button>
+          </ActionTooltip>
         }
         title={ws.organizationName}
-        subtitle={
-          d.statusDetail ||
-          `${sub.planName} · ${ws.seatLimit} seat(s) · Registered ${formatShortDate(ws.createdAt)}`
+        meta={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatusBadge status={ws.status} />
+            <span className="rounded border border-[#d8e0ea] bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-[#475569]">
+              {ws.countryCode} · {isIndividual ? "individual" : "org"}
+            </span>
+          </div>
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={ws.status} />
+          <>
             {!isQueued && !isRejected && canFinance && (
-              <Button
-                size="sm"
-                variant="brand-outline"
-                onClick={() => router.push(`/payments?new=1&customerId=${ws.id}`)}
-              >
-                <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                Record Invoice / Payment
-              </Button>
+              <ActionTooltip label="Record invoice & payment for this customer">
+                <Button
+                  size="sm"
+                  variant="brand-outline"
+                  className="h-7.5 px-2.5 text-[12px]"
+                  onClick={() => router.push(`/payments?new=1&customerId=${ws.id}`)}
+                >
+                  <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                  Record Invoice
+                </Button>
+              </ActionTooltip>
             )}
             {ws.launchUrl && (
-              <Button asChild size="sm">
-                <a href={ws.launchUrl} target="_blank" rel="noopener noreferrer">
-                  Open App URL
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-              </Button>
+              <ActionTooltip label="Open customer App Workspace in a new tab">
+                <Button asChild size="sm" className="h-7.5 px-2.5 text-[12px]">
+                  <a href={ws.launchUrl} target="_blank" rel="noopener noreferrer">
+                    Open App
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </Button>
+              </ActionTooltip>
             )}
-          </div>
+            <ActionTooltip label="Refresh customer record">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-7.5 w-7.5 p-0"
+                onClick={() => void detailQuery.refetch()}
+                disabled={detailQuery.isFetching}
+                aria-label="Refresh customer"
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", detailQuery.isFetching && "animate-spin")}
+                  aria-hidden="true"
+                />
+              </Button>
+            </ActionTooltip>
+          </>
         }
       />
 

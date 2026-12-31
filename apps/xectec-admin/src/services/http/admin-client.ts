@@ -1,13 +1,18 @@
 "use client";
 
 import { AdminApiError, normalizeAdminError } from "@/lib/admin-error";
-import { withApiPath } from "@/lib/base-path";
+import {
+  getRuntimeTimeoutMs,
+  getServiceProxyPrefix,
+  loadRuntimeConfig,
+} from "@/lib/runtime-config";
 import {
   broadcastAdminSessionEvent,
   runAdminCleanups,
 } from "@/lib/admin-session-sync";
 
-const BASE = "/api/cp";
+const DEFAULT_PROXY_PREFIX = "/api/cp";
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 export interface AdminRequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -16,15 +21,19 @@ export interface AdminRequestOptions {
 }
 
 export async function adminFetch<T>(
-  path: string,
+  path: string | (() => string),
   options: AdminRequestOptions = {}
 ): Promise<T> {
   const { method = "GET", body, idempotencyKey } = options;
-  const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  const url = withApiPath(`${BASE}${cleanPath}`);
+  await loadRuntimeConfig();
+  const proxyPrefix = getServiceProxyPrefix("controlPlane", DEFAULT_PROXY_PREFIX);
+  const timeoutMs = getRuntimeTimeoutMs(DEFAULT_TIMEOUT_MS);
+  const rawPath = typeof path === "function" ? path() : path;
+  const cleanPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
+  const url = `${proxyPrefix}${cleanPath}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const headers: Record<string, string> = {

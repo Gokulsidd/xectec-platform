@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { withApiPath } from "@/lib/base-path";
 import type {
   BillingCycle,
   CurrencyCode,
@@ -29,7 +28,7 @@ export function PricingShell({ initialCatalog }: PricingShellProps) {
     setCurrencyLoading(true);
     try {
       const res = await fetch(
-        withApiPath(`/api/catalog?currency=${encodeURIComponent(nextCurrency)}`),
+        `/api/catalog?currency=${encodeURIComponent(nextCurrency)}`,
         {
           cache: "no-store",
           headers: { Accept: "application/json" },

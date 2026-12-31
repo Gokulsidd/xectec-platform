@@ -2,8 +2,22 @@
 
 import type { AppNodeOption } from "@xectec/ui";
 import type { AdminRole } from "@/config/route-manifest";
-import { withApiPath } from "@/lib/base-path";
+import {
+  getServiceEndpoint,
+  getServiceProxyPrefix,
+  interpolateEndpoint,
+} from "@/lib/runtime-config";
 import { adminFetch, encodeSegment } from "@/services/http/admin-client";
+
+const cpPath = (
+  category: string,
+  key: string,
+  fallback: string,
+  params?: Record<string, string>
+) => {
+  const template = getServiceEndpoint("controlPlane", category, key, fallback);
+  return params ? interpolateEndpoint(template, params) : template;
+};
 
 export interface AdminUser {
   id: string;
@@ -393,17 +407,27 @@ export interface AuditLogItem {
 
 export const adminApi = {
   login: (email: string, password: string) =>
-    adminFetch<{ admin: AdminUser; accessToken: string }>("/api/v1/admin/auth/login", {
-      method: "POST",
-      body: { email, password },
-    }),
+    adminFetch<{ admin: AdminUser; accessToken: string }>(
+      () => cpPath("auth", "login", "/api/v1/admin/auth/login"),
+      {
+        method: "POST",
+        body: { email, password },
+      }
+    ),
 
   logout: () =>
-    adminFetch<{ status: string }>("/api/v1/admin/auth/logout", { method: "POST" }),
+    adminFetch<{ status: string }>(
+      () => cpPath("auth", "logout", "/api/v1/admin/auth/logout"),
+      { method: "POST" }
+    ),
 
-  getMe: () => adminFetch<AdminUser>("/api/v1/admin/auth/me"),
+  getMe: () =>
+    adminFetch<AdminUser>(() => cpPath("auth", "me", "/api/v1/admin/auth/me")),
 
-  getOverview: () => adminFetch<AdminOverview>("/api/v1/admin/overview"),
+  getOverview: () =>
+    adminFetch<AdminOverview>(() =>
+      cpPath("overview", "summary", "/api/v1/admin/overview")
+    ),
 
   // Customers & Plans (Full-page Onboarding + Subscription Control)
   listCustomers: (params: { search?: string; status?: string; plan?: string }) => {
@@ -412,14 +436,20 @@ export const adminApi = {
     if (params.status && params.status !== "all") qs.set("status", params.status);
     if (params.plan && params.plan !== "all") qs.set("plan", params.plan);
     const suffix = qs.toString() ? `?${qs}` : "";
-    return adminFetch<AdminWorkspaceListItem[]>(`/api/v1/admin/customers${suffix}`);
+    return adminFetch<AdminWorkspaceListItem[]>(
+      () => `${cpPath("customers", "list", "/api/v1/admin/customers")}${suffix}`
+    );
   },
 
   listWorkspaces: (params: { search?: string; status?: string; plan?: string }) =>
     adminApi.listCustomers(params),
 
   getCustomerDetail: (id: string) =>
-    adminFetch<AdminWorkspaceDetail>(`/api/v1/admin/customers/${encodeSegment(id)}`),
+    adminFetch<AdminWorkspaceDetail>(() =>
+      cpPath("customers", "detail", "/api/v1/admin/customers/{id}", {
+        id: encodeSegment(id),
+      })
+    ),
 
   getWorkspaceDetail: (id: string) => adminApi.getCustomerDetail(id),
 
@@ -442,19 +472,31 @@ export const adminApi = {
     }
   ) =>
     adminFetch<StartTrialResponse>(
-      `/api/v1/admin/customers/${encodeSegment(id)}/start-trial`,
+      () =>
+        cpPath("customers", "startTrial", "/api/v1/admin/customers/{id}/start-trial", {
+          id: encodeSegment(id),
+        }),
       { method: "POST", body: payload }
     ),
 
   resendAppUrlEmail: (id: string) =>
     adminFetch<ResendAppUrlResponse>(
-      `/api/v1/admin/customers/${encodeSegment(id)}/resend-app-url`,
+      () =>
+        cpPath(
+          "customers",
+          "resendAppUrl",
+          "/api/v1/admin/customers/{id}/resend-app-url",
+          { id: encodeSegment(id) }
+        ),
       { method: "POST" }
     ),
 
   rejectRegistration: (id: string, reason: string) =>
     adminFetch<AdminWorkspaceDetail>(
-      `/api/v1/admin/customers/${encodeSegment(id)}/reject`,
+      () =>
+        cpPath("customers", "reject", "/api/v1/admin/customers/{id}/reject", {
+          id: encodeSegment(id),
+        }),
       { method: "POST", body: { reason } }
     ),
 
@@ -471,7 +513,10 @@ export const adminApi = {
     }
   ) =>
     adminFetch<AdminWorkspaceDetail>(
-      `/api/v1/admin/customers/${encodeSegment(id)}/profile`,
+      () =>
+        cpPath("customers", "profile", "/api/v1/admin/customers/{id}/profile", {
+          id: encodeSegment(id),
+        }),
       { method: "PATCH", body: payload }
     ),
 
@@ -488,7 +533,10 @@ export const adminApi = {
     }
   ) =>
     adminFetch<AdminWorkspaceDetail>(
-      `/api/v1/admin/customers/${encodeSegment(id)}/control`,
+      () =>
+        cpPath("customers", "control", "/api/v1/admin/customers/{id}/control", {
+          id: encodeSegment(id),
+        }),
       { method: "PATCH", body: payload }
     ),
 
@@ -503,13 +551,28 @@ export const adminApi = {
     }
   ) =>
     adminFetch<EntitlementOverride>(
-      `/api/v1/admin/customers/${encodeSegment(workspaceId)}/overrides`,
+      () =>
+        cpPath(
+          "customers",
+          "overrides",
+          "/api/v1/admin/customers/{workspaceId}/overrides",
+          { workspaceId: encodeSegment(workspaceId) }
+        ),
       { method: "POST", body: payload }
     ),
 
   revokeOverride: (workspaceId: string, overrideId: string) =>
     adminFetch<void>(
-      `/api/v1/admin/customers/${encodeSegment(workspaceId)}/overrides/${encodeSegment(overrideId)}`,
+      () =>
+        cpPath(
+          "customers",
+          "overrideById",
+          "/api/v1/admin/customers/{workspaceId}/overrides/{overrideId}",
+          {
+            workspaceId: encodeSegment(workspaceId),
+            overrideId: encodeSegment(overrideId),
+          }
+        ),
       { method: "DELETE" }
     ),
 
@@ -518,13 +581,28 @@ export const adminApi = {
     payload: { email: string; fullName: string; role: string }
   ) =>
     adminFetch<WorkspaceMember>(
-      `/api/v1/admin/customers/${encodeSegment(workspaceId)}/members`,
+      () =>
+        cpPath(
+          "customers",
+          "members",
+          "/api/v1/admin/customers/{workspaceId}/members",
+          { workspaceId: encodeSegment(workspaceId) }
+        ),
       { method: "POST", body: payload }
     ),
 
   removeMember: (workspaceId: string, membershipId: string) =>
     adminFetch<void>(
-      `/api/v1/admin/customers/${encodeSegment(workspaceId)}/members/${encodeSegment(membershipId)}`,
+      () =>
+        cpPath(
+          "customers",
+          "memberById",
+          "/api/v1/admin/customers/{workspaceId}/members/{membershipId}",
+          {
+            workspaceId: encodeSegment(workspaceId),
+            membershipId: encodeSegment(membershipId),
+          }
+        ),
       { method: "DELETE" }
     ),
 
@@ -535,52 +613,94 @@ export const adminApi = {
       pastDueToGrace: number;
       graceToSuspended: number;
       expiredOverridesRecomputed: number;
-    }>("/api/v1/admin/subscriptions/run-lifecycle-sweep", { method: "POST" }),
+    }>(
+      () =>
+        cpPath(
+          "subscriptions",
+          "runLifecycleSweep",
+          "/api/v1/admin/subscriptions/run-lifecycle-sweep"
+        ),
+      { method: "POST" }
+    ),
 
   // Manual Payments & Invoices (with File Attachments)
   listInvoices: (status?: string) => {
     const qs = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
-    return adminFetch<AdminInvoiceQueueItem[]>(`/api/v1/admin/invoices${qs}`);
+    return adminFetch<AdminInvoiceQueueItem[]>(
+      () => `${cpPath("invoices", "list", "/api/v1/admin/invoices")}${qs}`
+    );
   },
 
   listPayments: (status?: string) => {
     const qs = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
-    return adminFetch<PaymentQueueItem[]>(`/api/v1/admin/payments${qs}`);
+    return adminFetch<PaymentQueueItem[]>(
+      () => `${cpPath("payments", "list", "/api/v1/admin/payments")}${qs}`
+    );
   },
 
   createManualInvoice: (formData: FormData) =>
-    adminFetch<InvoiceRecord>("/api/v1/admin/invoices/manual", {
-      method: "POST",
-      body: formData,
-    }),
+    adminFetch<InvoiceRecord>(
+      () => cpPath("invoices", "createManual", "/api/v1/admin/invoices/manual"),
+      {
+        method: "POST",
+        body: formData,
+      }
+    ),
 
   updateManualInvoicePayment: (invoiceId: string, formData: FormData) =>
     adminFetch<InvoiceRecord>(
-      `/api/v1/admin/invoices/${encodeSegment(invoiceId)}/payment-status`,
+      () =>
+        cpPath(
+          "invoices",
+          "paymentStatus",
+          "/api/v1/admin/invoices/{invoiceId}/payment-status",
+          { invoiceId: encodeSegment(invoiceId) }
+        ),
       { method: "PATCH", body: formData }
     ),
 
-  getInvoiceAttachmentUrl: (invoiceId: string, download = false) =>
-    withApiPath(
-      `/api/cp/api/v1/admin/invoices/${encodeSegment(invoiceId)}/attachment${download ? "?download=true" : ""}`
-    ),
+  getInvoiceAttachmentUrl: (invoiceId: string, download = false) => {
+    const proxyPrefix = getServiceProxyPrefix("controlPlane", "/api/cp");
+    const ep = cpPath(
+      "invoices",
+      "attachment",
+      "/api/v1/admin/invoices/{invoiceId}/attachment",
+      { invoiceId: encodeSegment(invoiceId) }
+    );
+    return `${proxyPrefix}${ep}${download ? "?download=true" : ""}`;
+  },
 
-  getPaymentReceiptUrl: (paymentId: string, download = false) =>
-    withApiPath(
-      `/api/cp/api/v1/admin/payments/${encodeSegment(paymentId)}/receipt${download ? "?download=true" : ""}`
-    ),
+  getPaymentReceiptUrl: (paymentId: string, download = false) => {
+    const proxyPrefix = getServiceProxyPrefix("controlPlane", "/api/cp");
+    const ep = cpPath(
+      "payments",
+      "receipt",
+      "/api/v1/admin/payments/{paymentId}/receipt",
+      { paymentId: encodeSegment(paymentId) }
+    );
+    return `${proxyPrefix}${ep}${download ? "?download=true" : ""}`;
+  },
 
   issueCreditNote: (
     invoiceRef: string,
     payload: { amountMinor: number; reason: string }
   ) =>
     adminFetch<{ creditNoteNumber: string }>(
-      `/api/v1/admin/invoices/${encodeSegment(invoiceRef)}/credit-notes`,
+      () =>
+        cpPath(
+          "invoices",
+          "creditNotes",
+          "/api/v1/admin/invoices/{invoiceRef}/credit-notes",
+          { invoiceRef: encodeSegment(invoiceRef) }
+        ),
       { method: "POST", body: payload }
     ),
 
   // App Nodes (app1/app2)
-  listAppNodes: () => adminFetch<AdminAppNode[]>("/api/v1/admin/app-nodes"),
+  listAppNodes: () =>
+    adminFetch<AdminAppNode[]>(() =>
+      cpPath("appNodes", "list", "/api/v1/admin/app-nodes")
+    ),
 
   createAppNode: (payload: {
     code: string;
@@ -591,10 +711,13 @@ export const adminApi = {
     maxTenants: number;
     isSelfServeEligible: boolean;
   }) =>
-    adminFetch<AdminAppNode>("/api/v1/admin/app-nodes", {
-      method: "POST",
-      body: payload,
-    }),
+    adminFetch<AdminAppNode>(
+      () => cpPath("appNodes", "create", "/api/v1/admin/app-nodes"),
+      {
+        method: "POST",
+        body: payload,
+      }
+    ),
 
   updateAppNode: (
     nodeId: string,
@@ -609,21 +732,39 @@ export const adminApi = {
       reason: string;
     }
   ) =>
-    adminFetch<AdminAppNode>(`/api/v1/admin/app-nodes/${encodeSegment(nodeId)}`, {
-      method: "PATCH",
-      body: payload,
-    }),
+    adminFetch<AdminAppNode>(
+      () =>
+        cpPath("appNodes", "update", "/api/v1/admin/app-nodes/{nodeId}", {
+          nodeId: encodeSegment(nodeId),
+        }),
+      {
+        method: "PATCH",
+        body: payload,
+      }
+    ),
 
   // Catalog, Tax, Outbox, Staff & Audit
-  listCatalogPlans: () => adminFetch<AdminPlanSummary[]>("/api/v1/admin/catalog/plans"),
+  listCatalogPlans: () =>
+    adminFetch<AdminPlanSummary[]>(() =>
+      cpPath("catalog", "plans", "/api/v1/admin/catalog/plans")
+    ),
 
   publishPlanVersion: (planCode: string, payload: Record<string, unknown>) =>
     adminFetch<unknown>(
-      `/api/v1/admin/catalog/plans/${encodeSegment(planCode)}/versions`,
+      () =>
+        cpPath(
+          "catalog",
+          "planVersions",
+          "/api/v1/admin/catalog/plans/{planCode}/versions",
+          { planCode: encodeSegment(planCode) }
+        ),
       { method: "POST", body: payload }
     ),
 
-  listTaxRules: () => adminFetch<TaxRule[]>("/api/v1/admin/catalog/tax-rules"),
+  listTaxRules: () =>
+    adminFetch<TaxRule[]>(() =>
+      cpPath("catalog", "taxRules", "/api/v1/admin/catalog/tax-rules")
+    ),
 
   upsertTaxRule: (
     countryCode: string,
@@ -636,19 +777,33 @@ export const adminApi = {
     }
   ) =>
     adminFetch<TaxRule>(
-      `/api/v1/admin/catalog/tax-rules/${encodeSegment(countryCode)}`,
+      () =>
+        cpPath(
+          "catalog",
+          "taxRuleByCountry",
+          "/api/v1/admin/catalog/tax-rules/{countryCode}",
+          { countryCode: encodeSegment(countryCode) }
+        ),
       { method: "PUT", body: payload }
     ),
 
   listOutbox: (status?: string) => {
     const qs = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
-    return adminFetch<OutboxEvent[]>(`/api/v1/admin/outbox${qs}`);
+    return adminFetch<OutboxEvent[]>(
+      () => `${cpPath("outbox", "list", "/api/v1/admin/outbox")}${qs}`
+    );
   },
 
   retryOutbox: (eventId: string) =>
-    adminFetch<OutboxEvent>(`/api/v1/admin/outbox/${encodeSegment(eventId)}/retry`, {
-      method: "POST",
-    }),
+    adminFetch<OutboxEvent>(
+      () =>
+        cpPath("outbox", "retry", "/api/v1/admin/outbox/{eventId}/retry", {
+          eventId: encodeSegment(eventId),
+        }),
+      {
+        method: "POST",
+      }
+    ),
 
   relayOutboxNow: () =>
     adminFetch<{
@@ -656,9 +811,12 @@ export const adminApi = {
       delivered: number;
       failed: number;
       deadLetter: number;
-    }>("/api/v1/admin/outbox/relay-now", { method: "POST" }),
+    }>(() => cpPath("outbox", "relayNow", "/api/v1/admin/outbox/relay-now"), {
+      method: "POST",
+    }),
 
-  listStaff: () => adminFetch<AdminUser[]>("/api/v1/admin/staff"),
+  listStaff: () =>
+    adminFetch<AdminUser[]>(() => cpPath("staff", "list", "/api/v1/admin/staff")),
 
   createStaff: (payload: {
     email: string;
@@ -666,12 +824,15 @@ export const adminApi = {
     password: string;
     role: AdminRole;
   }) =>
-    adminFetch<AdminUser>("/api/v1/admin/staff", { method: "POST", body: payload }),
+    adminFetch<AdminUser>(
+      () => cpPath("staff", "create", "/api/v1/admin/staff"),
+      { method: "POST", body: payload }
+    ),
 
   listAuditLogs: (action?: string) => {
     const qs = action ? `?action=${encodeURIComponent(action)}&limit=80` : "?limit=80";
     return adminFetch<{ items: AuditLogItem[]; total: number }>(
-      `/api/v1/admin/audit-logs${qs}`
+      () => `${cpPath("audit", "logs", "/api/v1/admin/audit-logs")}${qs}`
     );
   },
 
@@ -679,12 +840,15 @@ export const adminApi = {
     const qs = new URLSearchParams({ limit: String(limit) });
     if (category && category !== "all") qs.set("category", category);
     return adminFetch<{ items: ApiActivityItem[]; total: number }>(
-      `/api/v1/admin/api-activity?${qs}`
+      () => `${cpPath("apiActivity", "list", "/api/v1/admin/api-activity")}?${qs}`
     );
   },
 
   clearApiActivity: () =>
-    adminFetch<{ cleared: number }>("/api/v1/admin/api-activity", {
-      method: "DELETE",
-    }),
+    adminFetch<{ cleared: number }>(
+      () => cpPath("apiActivity", "clear", "/api/v1/admin/api-activity"),
+      {
+        method: "DELETE",
+      }
+    ),
 };

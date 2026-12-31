@@ -1,13 +1,18 @@
 "use client";
 
 import { normalizeApiError, PortalApiError } from "@/lib/api-error";
-import { withApiPath } from "@/lib/base-path";
+import {
+  getRuntimeTimeoutMs,
+  getServiceEndpoint,
+  getServiceProxyPrefix,
+  loadRuntimeConfig,
+} from "@/lib/runtime-config";
 import {
   broadcastSessionEvent,
   runAllSessionCleanups,
 } from "@/lib/session-sync";
 
-const BASE_PREFIX = "/api/cp";
+const DEFAULT_PROXY_PREFIX = "/api/cp";
 const DEFAULT_TIMEOUT_MS = 25_000;
 
 let activeRefreshPromise: Promise<boolean> | null = null;
@@ -16,7 +21,15 @@ async function attemptSingleFlightRefresh(): Promise<boolean> {
   if (!activeRefreshPromise) {
     activeRefreshPromise = (async () => {
       try {
-        const res = await fetch(withApiPath(`${BASE_PREFIX}/api/v1/auth/refresh`), {
+        await loadRuntimeConfig();
+        const proxyPrefix = getServiceProxyPrefix("controlPlane", DEFAULT_PROXY_PREFIX);
+        const refreshPath = getServiceEndpoint(
+          "controlPlane",
+          "auth",
+          "refresh",
+          "/api/v1/auth/refresh"
+        );
+        const res = await fetch(`${proxyPrefix}${refreshPath}`, {
           method: "POST",
           credentials: "include",
           cache: "no-store",
@@ -46,7 +59,7 @@ export interface PortalRequestOptions {
 }
 
 export async function portalFetch<T>(
-  path: string,
+  path: string | (() => string),
   options: PortalRequestOptions = {}
 ): Promise<T> {
   const {
@@ -55,15 +68,19 @@ export async function portalFetch<T>(
     idempotencyKey,
     signal,
     skipAuthRefresh = false,
-    timeoutMs = DEFAULT_TIMEOUT_MS,
+    timeoutMs,
   } = options;
 
-  const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  const url = withApiPath(`${BASE_PREFIX}${cleanPath}`);
+  await loadRuntimeConfig();
+  const proxyPrefix = getServiceProxyPrefix("controlPlane", DEFAULT_PROXY_PREFIX);
+  const resolvedTimeoutMs = timeoutMs ?? getRuntimeTimeoutMs(DEFAULT_TIMEOUT_MS);
+  const rawPath = typeof path === "function" ? path() : path;
+  const cleanPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
+  const url = `${proxyPrefix}${cleanPath}`;
 
   const execute = async (attempt: number): Promise<T> => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), resolvedTimeoutMs);
     if (signal) {
       signal.addEventListener("abort", () => controller.abort(), { once: true });
     }

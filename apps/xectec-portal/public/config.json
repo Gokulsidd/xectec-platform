@@ -1,0 +1,46 @@
+{
+  "_meta": {
+    "schemaVersion": 1,
+    "app": "xectec-portal",
+    "profile": "local",
+    "description": "Runtime configuration for XecTec Portal. Edit services.controlPlane.baseUrl or any endpoint path directly on IIS without rebuilding. Never put secrets here."
+  },
+  "runtime": {
+    "requestTimeoutMs": 25000,
+    "idleTimeoutMinutes": 30
+  },
+  "services": {
+    "controlPlane": {
+      "baseUrl": "http://localhost:8000",
+      "proxyPrefix": "/api/cp",
+      "endpoints": {
+        "catalog": {
+          "publicCatalog": "/api/v1/public/catalog",
+          "quotePreview": "/api/v1/public/catalog/quote-preview"
+        },
+        "auth": {
+          "sendOtp": "/api/v1/auth/otp/send",
+          "verifyOtp": "/api/v1/auth/otp/verify",
+          "refresh": "/api/v1/auth/refresh",
+          "me": "/api/v1/auth/me",
+          "logout": "/api/v1/auth/logout"
+        },
+        "onboarding": {
+          "register": "/api/v1/onboarding/register"
+        },
+        "console": {
+          "overview": "/api/v1/console/overview",
+          "invoiceAttachment": "/api/v1/console/invoices/{invoiceId}/attachment",
+          "members": "/api/v1/console/members",
+          "memberById": "/api/v1/console/members/{membershipId}",
+          "invites": "/api/v1/console/invites",
+          "inviteById": "/api/v1/console/invites/{inviteId}"
+        },
+        "invites": {
+          "info": "/api/v1/invites/{token}",
+          "accept": "/api/v1/invites/{token}/accept"
+        }
+      }
+    }
+  }
+}

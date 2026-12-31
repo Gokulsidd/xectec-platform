@@ -37,6 +37,7 @@ RUN addgroup --system --gid 1001 nodejs \
 
 COPY --from=builder --chown=nextjs:nodejs /workspace/apps/xectec-admin/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /workspace/apps/xectec-admin/.next/static ./apps/xectec-admin/.next/static
+COPY --from=builder --chown=nextjs:nodejs /workspace/apps/xectec-admin/public ./apps/xectec-admin/public
 
 USER nextjs
 EXPOSE 3001

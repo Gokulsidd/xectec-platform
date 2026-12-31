@@ -1,28 +1,22 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownLeft,
-  ArrowLeft,
   ArrowUpRight,
+  Info,
   Pause,
   Play,
   RefreshCw,
-  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
   Badge,
   Button,
   CopyChip,
   DataTableFrame,
   FilterToolbar,
-  PageHeader,
   Table,
   TableBody,
   TableCell,
@@ -32,6 +26,8 @@ import {
   cn,
   toast,
 } from "@xectec/ui";
+import { ActionTooltip } from "@/components/shell/action-tooltip";
+import { AdminPageBar } from "@/components/shell/admin-page-bar";
 import { canPerformOpsMutation } from "@/config/route-manifest";
 import { getAdminErrorMessage } from "@/lib/admin-error";
 import { adminQueryKeys } from "@/lib/query-keys";
@@ -39,11 +35,11 @@ import { adminApi, type ApiActivityItem } from "@/services/domains/admin.api";
 import { useAdminAuthStore } from "@/store/admin-auth-store";
 
 const CATEGORY_FILTERS = [
-  { value: "all", label: "All Calls" },
+  { value: "all", label: "All" },
   { value: "auth", label: "Auth" },
   { value: "onboarding", label: "Onboarding" },
   { value: "data_plane", label: "Data Plane" },
-  { value: "outbox_push", label: "Outbox Push" },
+  { value: "outbox_push", label: "Outbox" },
   { value: "billing", label: "Billing" },
   { value: "console", label: "Console" },
   { value: "jwks", label: "JWKS" },
@@ -128,85 +124,99 @@ export function ApiActivityMonitorView() {
   }, [activityQuery.data, search]);
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="Control Plane Live Telemetry"
-        title="Backend API Activity Monitor"
-        subtitle="Watch every background API call in real time — registration, Microsoft verification, Data Plane login resolution (/dp/auth/resolve), billing updates, and outbound Outbox webhook pushes to App Nodes."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/">
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                Action Queue
-              </Link>
-            </Button>
-            <Button
-              variant={livePolling ? "primary" : "secondary"}
-              size="sm"
-              onClick={() => setLivePolling((v) => !v)}
-            >
-              {livePolling ? (
-                <>
-                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                  Live (2.5s)
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  Paused
-                </>
-              )}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void activityQuery.refetch()}
-              disabled={activityQuery.isFetching}
-            >
-              <RefreshCw
-                className={cn(
-                  "h-3.5 w-3.5",
-                  activityQuery.isFetching && "animate-spin"
-                )}
-                aria-hidden="true"
-              />
-              Refresh
-            </Button>
-            {canOps && (
-              <Button
-                variant="danger-outline"
-                size="sm"
-                onClick={() => clearMutation.mutate()}
-                disabled={clearMutation.isPending}
+    <div className="space-y-3">
+      <AdminPageBar
+        title="API Activity"
+        meta={
+          <div className="flex items-center gap-1.5">
+            <span className="rounded border border-[#d8e0ea] bg-white px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#475569] tabular-nums">
+              {filtered.length}
+            </span>
+            <ActionTooltip label="Last 300 calls. Passwords, JWTs, cookies, OTP codes, and HMAC signatures are redacted automatically.">
+              <button
+                type="button"
+                aria-label="Redaction info"
+                className="inline-flex h-5 w-5 items-center justify-center rounded text-[#64748b] hover:bg-[#e2e8f0] hover:text-[#0f172a]"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Clear
-              </Button>
-            )}
+                <Info className="h-3.5 w-3.5" />
+              </button>
+            </ActionTooltip>
           </div>
+        }
+        actions={
+          <>
+            <ActionTooltip
+              label={
+                livePolling
+                  ? "Pause automatic 2.5s polling"
+                  : "Resume live 2.5s polling"
+              }
+            >
+              <Button
+                variant={livePolling ? "primary" : "secondary"}
+                size="sm"
+                className="h-7.5 px-2.5 text-[12px]"
+                onClick={() => setLivePolling((v) => !v)}
+              >
+                {livePolling ? (
+                  <>
+                    <Pause className="h-3 w-3" aria-hidden="true" />
+                    Live
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3 w-3" aria-hidden="true" />
+                    Paused
+                  </>
+                )}
+              </Button>
+            </ActionTooltip>
+            <ActionTooltip label="Fetch latest API activity">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-7.5 w-7.5 p-0"
+                onClick={() => void activityQuery.refetch()}
+                disabled={activityQuery.isFetching}
+                aria-label="Refresh activity"
+              >
+                <RefreshCw
+                  className={cn(
+                    "h-3.5 w-3.5",
+                    activityQuery.isFetching && "animate-spin"
+                  )}
+                  aria-hidden="true"
+                />
+              </Button>
+            </ActionTooltip>
+            {canOps && (
+              <ActionTooltip label="Clear captured activity log entries">
+                <Button
+                  variant="danger-outline"
+                  size="sm"
+                  className="h-7.5 w-7.5 p-0"
+                  onClick={() => clearMutation.mutate()}
+                  disabled={clearMutation.isPending}
+                  aria-label="Clear activity log"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </ActionTooltip>
+            )}
+          </>
         }
       />
 
-      <Alert variant="info">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-        <div>
-          <AlertTitle>Redacted Live Stream (Last 300 Calls)</AlertTitle>
-          <AlertDescription>
-            Passwords, JWTs, cookies, OTP codes, and HMAC signatures are never logged. Keep this tab open side-by-side while registering on Portal (:3000) or signing into App Workspace (:3011 / :3012) to watch every API step fire live.
-          </AlertDescription>
-        </div>
-      </Alert>
-
       <DataTableFrame
+        className="border-[#cfd8e3] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
         isLoading={activityQuery.isLoading}
         error={
           activityQuery.isError ? getAdminErrorMessage(activityQuery.error) : null
         }
         onRetry={() => void activityQuery.refetch()}
         isEmpty={filtered.length === 0}
-        emptyTitle="No backend API calls captured yet"
-        emptyDescription="Trigger a registration, sign-in, payment check, or App Node login to see requests stream here live."
+        emptyTitle="No calls captured yet"
+        emptyDescription="Trigger a registration, sign-in, or webhook push to see traffic here."
         onResetFilters={() => {
           setCategory("all");
           setSearch("");
@@ -216,106 +226,103 @@ export function ApiActivityMonitorView() {
           <FilterToolbar
             search={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Search endpoint path, summary, status code (e.g. 401), or actor..."
+            searchPlaceholder="Search path, summary, status, or actor..."
             filters={CATEGORY_FILTERS}
             activeFilter={category}
             onFilterChange={setCategory}
           />
         }
       >
-        <Table>
+        <Table className="text-[12px]">
           <TableHeader>
-            <TableRow>
-              <TableHead>Time</TableHead>
-              <TableHead>Flow &amp; Actor</TableHead>
-              <TableHead>HTTP Endpoint</TableHead>
-              <TableHead>What Happened (Plain English)</TableHead>
-              <TableHead>Status &amp; Latency</TableHead>
-              <TableHead className="text-right">Request ID</TableHead>
+            <TableRow className="bg-[#f8fafc] hover:bg-[#f8fafc]">
+              <TableHead className="h-8 whitespace-nowrap px-3">Time</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2">Dir</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2">Actor</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2">Method</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2">Endpoint</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2">Tag</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2">Summary</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2 text-right">Status</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2 text-right">Latency</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-3 text-right">Req ID</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.map((item) => {
               const isOutbound = item.direction === "outbound";
               return (
-                <TableRow key={`${item.id}-${item.timestamp}`}>
-                  <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-[var(--xt-ink-secondary)]">
+                <TableRow
+                  key={`${item.id}-${item.timestamp}`}
+                  className="hover:bg-[#f8fafc]"
+                >
+                  <TableCell className="whitespace-nowrap px-3 py-1.5 font-mono text-[11px] tabular-nums text-[#475569]">
                     {formatTimeMs(item.timestamp)}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-1">
-                      <span
-                        className={cn(
-                          "inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase",
-                          isOutbound
-                            ? "bg-[var(--xt-brand-soft)] text-[var(--xt-brand-deep)]"
-                            : "bg-[var(--xt-surface-subtle)] text-[var(--xt-ink-secondary)]"
-                        )}
-                      >
-                        {isOutbound ? (
-                          <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                        ) : (
-                          <ArrowDownLeft className="h-3 w-3" aria-hidden="true" />
-                        )}
-                        {isOutbound ? "OUT Push" : "IN API"}
-                      </span>
-                      <span className="font-mono text-[10.5px] text-[var(--xt-ink-muted)]">
-                        {item.actorType}
-                      </span>
-                    </div>
+                  <TableCell className="whitespace-nowrap px-2 py-1.5">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold",
+                        isOutbound
+                          ? "bg-[#e8f1fb] text-[#0c4e8c]"
+                          : "bg-[#f1f5f9] text-[#475569]"
+                      )}
+                    >
+                      {isOutbound ? (
+                        <ArrowUpRight className="h-2.5 w-2.5" aria-hidden="true" />
+                      ) : (
+                        <ArrowDownLeft className="h-2.5 w-2.5" aria-hidden="true" />
+                      )}
+                      {isOutbound ? "OUT" : "IN"}
+                    </span>
                   </TableCell>
-                  <TableCell className="max-w-[300px]">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={cn(
-                          "inline-flex rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold",
-                          getMethodTone(item.method)
-                        )}
-                      >
-                        {item.method}
-                      </span>
-                      <span
-                        className="truncate font-mono text-xs font-medium text-[var(--xt-ink)]"
-                        title={item.path}
-                      >
-                        {item.path}
-                      </span>
-                    </div>
-                    {item.detail && (
-                      <p
-                        className="mt-0.5 truncate font-mono text-[10.5px] text-[var(--xt-ink-muted)]"
-                        title={item.detail}
-                      >
-                        {item.detail}
-                      </p>
-                    )}
+                  <TableCell className="whitespace-nowrap px-2 py-1.5 font-mono text-[11px] text-[#64748b]">
+                    {item.actorType}
                   </TableCell>
-                  <TableCell className="max-w-[320px]">
-                    <div className="text-xs font-medium text-[var(--xt-ink)]">
-                      {item.summary}
-                    </div>
-                    <Badge variant="neutral" className="mt-1 font-mono text-[10px]">
+                  <TableCell className="whitespace-nowrap px-2 py-1.5">
+                    <span
+                      className={cn(
+                        "inline-flex rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none",
+                        getMethodTone(item.method)
+                      )}
+                    >
+                      {item.method}
+                    </span>
+                  </TableCell>
+                  <TableCell className="max-w-[260px] px-2 py-1.5">
+                    <span
+                      className="block truncate font-mono text-[11px] font-medium text-[#0f172a]"
+                      title={item.detail ? `${item.path}\n${item.detail}` : item.path}
+                    >
+                      {item.path}
+                    </span>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap px-2 py-1.5">
+                    <Badge variant="neutral" className="px-1.5 py-0 font-mono text-[10px]">
                       {item.category}
                     </Badge>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        variant={getStatusVariant(item.statusCode)}
-                        className="font-mono tabular-nums"
-                      >
-                        {item.statusCode === 0 ? "NET ERR" : item.statusCode}
-                      </Badge>
-                      <span className="font-mono text-[11px] tabular-nums text-[var(--xt-ink-muted)]">
-                        {item.durationMs} ms
-                      </span>
-                    </div>
+                  <TableCell className="max-w-[260px] px-2 py-1.5">
+                    <span
+                      className="block truncate text-[11.5px] text-[#334155]"
+                      title={item.summary}
+                    >
+                      {item.summary}
+                    </span>
                   </TableCell>
-                  <TableCell className="text-right">
-                    <CopyChip
-                      value={item.id}
-                      label={item.id.slice(0, 10)}
-                    />
+                  <TableCell className="whitespace-nowrap px-2 py-1.5 text-right">
+                    <Badge
+                      variant={getStatusVariant(item.statusCode)}
+                      className="px-1.5 py-0 font-mono text-[10.5px] tabular-nums"
+                    >
+                      {item.statusCode === 0 ? "ERR" : item.statusCode}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-[11px] tabular-nums text-[#64748b]">
+                    {item.durationMs}ms
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap px-3 py-1.5 text-right">
+                    <CopyChip value={item.id} label={item.id.slice(0, 8)} />
                   </TableCell>
                 </TableRow>
               );

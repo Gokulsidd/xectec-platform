@@ -21,6 +21,7 @@ import {
   toast,
 } from "@xectec/ui";
 import { canPerformOpsMutation } from "@/config/route-manifest";
+import { ActionTooltip } from "@/components/shell/action-tooltip";
 import { getAdminErrorMessage } from "@/lib/admin-error";
 import { formatDateTime } from "@/lib/format";
 import { adminQueryKeys } from "@/lib/query-keys";
@@ -139,11 +140,12 @@ export function OutboxTab() {
       </div>
 
       <DataTableFrame
+        className="border-[#cfd8e3] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
         toolbar={
           <FilterToolbar
             search={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Filter by event type, workspace ID, or error..."
+            searchPlaceholder="Filter event type, workspace ID, or error..."
             filters={STATUS_FILTERS}
             activeFilter={statusFilter}
             onFilterChange={setStatusFilter}
@@ -154,7 +156,7 @@ export function OutboxTab() {
         onRetry={() => void outboxQuery.refetch()}
         isEmpty={filteredEvents.length === 0}
         emptyTitle="No outbox events match"
-        emptyDescription="All workspace synchronization events have been delivered or no events match the current filter."
+        emptyDescription="All workspace sync events delivered or none match this filter."
         onResetFilters={
           statusFilter !== "all" || search
             ? () => {
@@ -166,74 +168,80 @@ export function OutboxTab() {
         skeletonColumns={6}
         skeletonRows={5}
       >
-        <Table>
+        <Table className="text-[12px]">
           <TableHeader>
-            <TableRow>
-              <TableHead>Event Type</TableHead>
-              <TableHead>Workspace</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Attempts</TableHead>
-              <TableHead>Last Error / Delivered</TableHead>
-              <TableHead className="text-right">Action</TableHead>
+            <TableRow className="bg-[#f8fafc] hover:bg-[#f8fafc]">
+              <TableHead className="h-8 whitespace-nowrap px-3">Event</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Created</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Workspace</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Status</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5 text-right">Tries</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-2.5">Result</TableHead>
+              <TableHead className="h-8 whitespace-nowrap px-3 text-right">Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredEvents.map((ev) => (
-              <TableRow key={ev.id}>
-                <TableCell>
-                  <p className="font-mono text-xs font-semibold text-[var(--xt-ink)]">
-                    {ev.eventType}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[var(--xt-ink-muted)]">
-                    {formatDateTime(ev.createdAt)}
-                  </p>
+              <TableRow key={ev.id} className="hover:bg-[#f8fafc]">
+                <TableCell className="whitespace-nowrap px-3 py-2 font-mono text-[11.5px] font-semibold text-[#0f172a]">
+                  {ev.eventType}
                 </TableCell>
-                <TableCell>
+                <TableCell className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px] tabular-nums text-[#475569]">
+                  {formatDateTime(ev.createdAt)}
+                </TableCell>
+                <TableCell className="whitespace-nowrap px-2.5 py-2">
                   <CopyChip
                     value={ev.workspaceId}
-                    label={`${ev.workspaceId.slice(0, 13)}...`}
+                    label={ev.workspaceId.slice(0, 10)}
                   />
                 </TableCell>
-                <TableCell className="max-w-[230px]">
-                  <StatusBadge status={ev.status} />
-                  <p className="mt-1 text-[11px] leading-snug text-[var(--xt-ink-secondary)]">
-                    {OUTBOX_STATUS_REASON[ev.status] ?? `Status: ${ev.status}`}
-                  </p>
+                <TableCell className="whitespace-nowrap px-2.5 py-2">
+                  <ActionTooltip
+                    label={OUTBOX_STATUS_REASON[ev.status] ?? `Status: ${ev.status}`}
+                  >
+                    <span className="inline-flex">
+                      <StatusBadge
+                        status={ev.status}
+                        className="px-2 py-0.5 text-[10.5px]"
+                      />
+                    </span>
+                  </ActionTooltip>
                 </TableCell>
-                <TableCell className="font-mono text-xs tabular-nums">
-                  {ev.attempts} / {ev.maxAttempts}
+                <TableCell className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-[11px] tabular-nums text-[#334155]">
+                  {ev.attempts}/{ev.maxAttempts}
                 </TableCell>
-                <TableCell className="max-w-xs">
+                <TableCell className="max-w-[260px] px-2.5 py-2">
                   {ev.status === "delivered" ? (
-                    <span className="text-xs text-[var(--xt-success)]">
-                      Delivered {formatDateTime(ev.deliveredAt)}
+                    <span className="font-mono text-[11px] text-[#107c10]">
+                      {formatDateTime(ev.deliveredAt)}
                     </span>
                   ) : ev.lastError ? (
-                    <p
-                      className="truncate font-mono text-[11px] text-[var(--xt-danger)]"
+                    <span
+                      className="block truncate font-mono text-[11px] text-[#c42b1c]"
                       title={ev.lastError}
                     >
                       {ev.lastError}
-                    </p>
-                  ) : (
-                    <span className="text-xs text-[var(--xt-ink-muted)]">
-                      Queued for relay
                     </span>
+                  ) : (
+                    <span className="text-[11px] text-[#94a3b8]">Queued</span>
                   )}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell className="whitespace-nowrap px-3 py-2 text-right">
                   {canOps && ev.status !== "delivered" ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={retryMutation.isPending}
-                      onClick={() => retryMutation.mutate(ev.id)}
-                    >
-                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                      Retry
-                    </Button>
+                    <ActionTooltip label="Requeue event for immediate webhook relay" side="left">
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        className="h-7 px-2 text-[11.5px]"
+                        disabled={retryMutation.isPending}
+                        onClick={() => retryMutation.mutate(ev.id)}
+                      >
+                        <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                        Retry
+                      </Button>
+                    </ActionTooltip>
                   ) : (
-                    <span className="text-[11px] text-[var(--xt-ink-muted)]">—</span>
+                    <span className="text-[11px] text-[#94a3b8]">—</span>
                   )}
                 </TableCell>
               </TableRow>

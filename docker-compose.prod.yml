@@ -4,7 +4,7 @@ x-control-plane-env: &cp-env
   APP_ENV: production
   APP_NAME: xectec-control-plane
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-xectec}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-xectec_control_plane}
-  REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+  REDIS_URL: ""
   APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS:?Set APP_ALLOWED_ORIGINS JSON array}
   PORTAL_BASE_URL: ${PORTAL_BASE_URL:?Set PORTAL_BASE_URL}
   JWT_CUSTOMER_SECRET: ${JWT_CUSTOMER_SECRET:?Set JWT_CUSTOMER_SECRET}
@@ -46,38 +46,6 @@ services:
     networks:
       - internal
 
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD}"]
-    volumes:
-      - xectec_prod_redis:/data
-    healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
-    networks:
-      - internal
-
-  control-plane-migrate:
-    build:
-      context: ./services/xectec-control-plane
-      dockerfile: Dockerfile
-    environment:
-      <<: *cp-env
-    command: ["sh", "-c", "alembic upgrade head && python scripts/seed.py"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: "no"
-    networks:
-      - internal
-
   control-plane-api:
     build:
       context: ./services/xectec-control-plane
@@ -88,30 +56,12 @@ services:
     volumes:
       - xectec_prod_uploads:/app/uploads
     depends_on:
-      control-plane-migrate:
-        condition: service_completed_successfully
-    ports:
-      - "${CONTROL_PLANE_PORT:-8000}:8000"
-    networks:
-      - internal
-      - edge
-
-  control-plane-worker:
-    build:
-      context: ./services/xectec-control-plane
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    environment:
-      <<: *cp-env
-    command: ["python", "-m", "xectec_cp.worker"]
-    depends_on:
-      control-plane-api:
+      postgres:
         condition: service_healthy
-    healthcheck:
-      disable: true
+    ports:
+      - "127.0.0.1:${CONTROL_PLANE_PORT:-8000}:8000"
     networks:
       - internal
-      - edge
 
   portal:
     build:
@@ -127,10 +77,9 @@ services:
       control-plane-api:
         condition: service_healthy
     ports:
-      - "${PORTAL_PORT:-3000}:3000"
+      - "127.0.0.1:${PORTAL_PORT:-3000}:3000"
     networks:
       - internal
-      - edge
 
   admin:
     build:
@@ -146,12 +95,11 @@ services:
       control-plane-api:
         condition: service_healthy
     ports:
-      - "${ADMIN_PORT:-3001}:3001"
+      - "127.0.0.1:${ADMIN_PORT:-3001}:3001"
     networks:
       - internal
-      - edge
 
-  # Optional reference App Workspace nodes (start with: docker compose -f docker-compose.prod.yml --profile poc up -d)
+  # Optional reference App Workspace nodes (start with: docker compose -f docker-compose.prod.yml --env-file .env.prod --profile poc up -d)
   workspace-app1:
     profiles: ["poc"]
     build:
@@ -174,10 +122,9 @@ services:
       control-plane-api:
         condition: service_healthy
     ports:
-      - "3011:3011"
+      - "127.0.0.1:3011:3011"
     networks:
       - internal
-      - edge
 
   workspace-app2:
     profiles: ["poc"]
@@ -201,18 +148,14 @@ services:
       control-plane-api:
         condition: service_healthy
     ports:
-      - "3012:3012"
+      - "127.0.0.1:3012:3012"
     networks:
       - internal
-      - edge
 
 volumes:
   xectec_prod_pgdata:
-  xectec_prod_redis:
   xectec_prod_uploads:
 
 networks:
   internal:
-    driver: bridge
-  edge:
     driver: bridge

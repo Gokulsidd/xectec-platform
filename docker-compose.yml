@@ -17,21 +17,6 @@ services:
       timeout: 5s
       retries: 12
 
-  redis:
-    image: redis:7-alpine
-    container_name: xectec-platform-redis
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
-    volumes:
-      - xectec_platform_redis:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-
   mailpit:
     image: axllent/mailpit:v1.22
     container_name: xectec-platform-mailpit
@@ -42,4 +27,3 @@ services:
 
 volumes:
   xectec_platform_pgdata:
-  xectec_platform_redis:

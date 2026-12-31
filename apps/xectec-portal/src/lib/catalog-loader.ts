@@ -1,5 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import {
+  getServerControlPlaneBaseUrl,
+  getServerControlPlaneEndpoint,
+} from "./server-runtime-config";
 import type {
   CurrencyCode,
   LoadedCatalogResult,
@@ -59,7 +63,12 @@ async function fetchCatalogFromControlPlane(
   const timeout = setTimeout(() => controller.abort(), 2000);
 
   try {
-    const endpoint = `${apiBaseUrl.replace(/\/+$/, "")}/api/v1/public/catalog?currency=${encodeURIComponent(currency)}`;
+    const catalogPath = getServerControlPlaneEndpoint(
+      "catalog",
+      "publicCatalog",
+      "/api/v1/public/catalog"
+    );
+    const endpoint = `${apiBaseUrl.replace(/\/+$/, "")}${catalogPath}?currency=${encodeURIComponent(currency)}`;
     const res = await fetch(endpoint, {
       cache: "no-store",
       signal: controller.signal,
@@ -97,10 +106,7 @@ export async function getPlanCatalog(
   requestedCurrency?: string | null
 ): Promise<LoadedCatalogResult> {
   const currency = normalizeCurrency(requestedCurrency);
-  const apiUrl =
-    process.env.CONTROL_PLANE_INTERNAL_URL ||
-    process.env.CONTROL_PLANE_API_URL ||
-    "http://localhost:8000";
+  const apiUrl = getServerControlPlaneBaseUrl();
 
   if (isValidHttpUrl(apiUrl)) {
     const liveCatalog = await fetchCatalogFromControlPlane(apiUrl, currency);
